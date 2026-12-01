@@ -1,0 +1,46 @@
+<% const user = locals.user; const flash = locals.flash || []; const path = locals.path || ''; const csrf = locals.csrf || ''; %><!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= titulo %> · Training Hub</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <script src="/static/js/app.js" defer></script>
+</head>
+<body>
+<% if (user && !user.senha_temporaria) {
+  const menu = user.perfil === 'rh' ? [
+    ['/rh', 'Dashboard', 'grid'], ['/rh/calendario', 'Calendário', 'cal'], ['/rh/disponibilidade', 'Disponibilidade', 'plus'],
+    ['/rh/bloqueios', 'Bloqueio de janelas', 'lock'], ['/rh/agendamentos', 'Agendamentos', 'list'], ['/rh/fornecedores', 'Fornecedores', 'box'],
+    ['/rh/penalidades', 'Penalidades', 'alert'], ['/rh/realizacao', 'Controle de realização', 'check'], ['/rh/solicitacoes', 'Solicitações de acesso', 'inbox'],
+    ['/rh/usuarios', 'Usuários', 'users'], ['/rh/relatorios', 'Relatórios', 'chart'], ['/rh/configuracoes', 'Configurações', 'gear'], ['/rh/auditoria', 'Histórico de auditoria', 'clock'],
+  ] : [
+    ['/app', 'Início', 'grid'], ['/app/agendar?novo=1', 'Novo agendamento', 'plus'], ['/app/calendario', 'Calendário', 'cal'],
+    ['/app/agendamentos', 'Meus agendamentos', 'list'], ['/app/fornecedores', 'Fornecedores', 'box'], ['/app/meus-dados', 'Meus dados', 'user'],
+  ];
+  const ativo = (href) => { const h = href.split('?')[0]; return (h === '/rh' || h === '/app') ? (path === h || path === h + '/') : (path === h || path.startsWith(h + '/')); };
+%>
+<input type="checkbox" id="menu-toggle" class="menu-toggle" aria-hidden="true">
+<header class="topbar">
+  <label for="menu-toggle" class="hamburger" aria-label="Abrir menu"><span></span><span></span><span></span></label>
+  <a href="/" class="brand"><span class="brand-mark">TH</span> TRAINING HUB</a>
+  <div class="topbar-user">
+    <span class="user-name"><%= user.nome.split(' ')[0] %> · <%= user.perfil === 'rh' ? 'RH' : 'Comprador' %></span>
+    <form method="post" action="/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn-link">Sair</button></form>
+  </div>
+</header>
+<div class="shell">
+  <nav class="sidebar" aria-label="Menu principal">
+    <% menu.forEach(([href, rotulo, ic]) => { %>
+      <a href="<%= href %>" class="<%= ativo(href) ? 'active' : '' %>"><%- include('icone', { nome: ic }) %><span><%= rotulo %></span></a>
+    <% }) %>
+  </nav>
+  <label for="menu-toggle" class="backdrop"></label>
+  <main class="content">
+<% } else { %>
+<main class="content content-solo">
+<% } %>
+<% flash.forEach(f => { %>
+  <div class="alert alert-<%= f.tipo %>" role="status"><%= f.msg %></div>
+<% }) %>

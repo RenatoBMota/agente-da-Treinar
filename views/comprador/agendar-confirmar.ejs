@@ -1,0 +1,31 @@
+<%- include('../partials/topo') %>
+<h1>Confirmar agendamento</h1>
+<%- include('../partials/passos', { etapa: 4 }) %>
+<% if (erro) { %><div class="alert alert-erro" role="alert"><%= erro %></div><% } %>
+<% if (!disponivel) { %><div class="alert alert-erro">Esta janela não está mais disponível. <a href="/app/agendar/data">Escolha outra data</a>.</div><% } %>
+<div class="card">
+  <h2>Resumo</h2>
+  <dl class="info">
+    <dt>Fornecedor</dt><dd><%= fornecedor.razao_social %><%= fornecedor.nome_fantasia ? ' (' + fornecedor.nome_fantasia + ')' : '' %></dd>
+    <dt>CNPJ</dt><dd><%= U.formatCnpj(fornecedor.cnpj) %></dd>
+    <dt>Tema</dt><dd><%= d.tema %></dd>
+    <dt>Categoria</dt><dd><%= d.categoria %></dd>
+    <dt>Descrição</dt><dd style="white-space:pre-wrap"><%= d.descricao %></dd>
+    <dt>Data</dt><dd><%= U.dataBr(janela.data) %> (<%= U.diaSemana(janela.data) %>)</dd>
+    <dt>Horário</dt><dd><% janela.turmas.forEach(t => { %><%= t.numero %>ª turma: <%= U.hBr(t.inicio) %>–<%= U.hBr(t.fim) %><br><% }) %></dd>
+    <dt>Quantidade de turmas</dt><dd><%= janela.qtd_turmas %></dd>
+    <dt>Comprador responsável</dt><dd><%= user.nome %></dd>
+  </dl>
+  <p class="mt"><a href="/app/agendar/dados" class="small">Editar dados do treinamento</a></p>
+</div>
+<div class="card">
+  <h2>Orientações ao fornecedor/treinador</h2>
+  <p class="muted small">Estas orientações farão parte do comprovante. Repasse-as ao fornecedor.</p>
+  <div class="informativo"><%= informativo %></div>
+</div>
+<form method="post" action="/app/agendar/confirmar" class="card">
+  <%- include('../partials/csrf') %>
+  <label class="check"><input type="checkbox" name="aceite" value="1" required> Confirmo que os dados estão corretos e que li e aceito as orientações do treinamento, comprometendo-me a repassá-las ao fornecedor.</label>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><a class="btn btn-sec" href="/app/agendar/dados">Voltar</a><button class="btn" <%= disponivel ? '' : 'disabled' %>>Confirmar agendamento</button></div>
+</form>
+<%- include('../partials/rodape') %>

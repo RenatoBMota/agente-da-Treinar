@@ -1,0 +1,48 @@
+<%- include('../partials/topo') %>
+<div class="page-head"><div><h1>Relatórios e indicadores</h1><p class="muted mt0">Período: <%= U.dataBr(f.de) %> a <%= U.dataBr(f.ate) %> · <%= lista.length %> agendamento(s)</p></div>
+  <div class="actions"><a class="btn" href="/rh/relatorios.csv?<%= qs %>">Exportar Excel/CSV</a></div></div>
+<div class="card">
+  <form method="get" class="filters">
+    <div class="field"><label for="de">De</label><input type="date" id="de" name="de" value="<%= f.de %>"></div>
+    <div class="field"><label for="ate">Até</label><input type="date" id="ate" name="ate" value="<%= f.ate %>"></div>
+    <div class="field"><label for="fornecedor">Fornecedor / CNPJ</label><input type="text" id="fornecedor" name="fornecedor" value="<%= f.fornecedor %>"></div>
+    <div class="field"><label for="comprador">Comprador</label><input type="text" id="comprador" name="comprador" value="<%= f.comprador %>"></div>
+    <div class="field"><label for="marca">Marca</label><input type="text" id="marca" name="marca" value="<%= f.marca %>"></div>
+    <div class="field"><label for="categoria">Categoria</label><select id="categoria" name="categoria"><option value="">Todas</option><% categorias.forEach(c => { %><option <%= f.categoria === c ? 'selected' : '' %>><%= c %></option><% }) %></select></div>
+    <div class="field"><label for="status">Status</label><select id="status" name="status"><option value="">Todos</option><% Object.entries(U.STATUS_AGENDAMENTO).forEach(([v, n]) => { %><option value="<%= v %>" <%= f.status === v ? 'selected' : '' %>><%= n %></option><% }) %></select></div>
+    <div class="field"><label for="minParticipantes">Mín. participantes</label><input type="number" min="0" id="minParticipantes" name="minParticipantes" value="<%= f.minParticipantes %>"></div>
+    <button class="btn btn-sec">Aplicar</button>
+  </form>
+</div>
+<div class="grid grid-4 mb">
+  <div class="kpi"><div class="v"><%= ind.ocupacao.taxa %>%</div><div class="l">Taxa de ocupação (<%= ind.ocupacao.ocupadas %>/<%= ind.ocupacao.total %> janelas)</div></div>
+  <div class="kpi"><div class="v"><%= ind.realizados %></div><div class="l">Treinamentos realizados</div></div>
+  <div class="kpi"><div class="v"><%= ind.taxaCancelamento %>%</div><div class="l">Taxa de cancelamento (<%= ind.cancelados %>)</div></div>
+  <div class="kpi"><div class="v"><%= ind.fornecedoresParticipantes %></div><div class="l">Fornecedores participantes (<%= ind.fornecedoresAgendados %> agendados)</div></div>
+  <div class="kpi"><div class="v"><%= ind.totalParticipantes %></div><div class="l">Participantes treinados</div></div>
+  <div class="kpi"><div class="v"><%= ind.mediaParticipantes %></div><div class="l">Participantes por treinamento (média)</div></div>
+  <div class="kpi"><div class="v"><%= ind.naoCompareceu %></div><div class="l">Não comparecimentos</div></div>
+  <div class="kpi"><div class="v"><%= ind.ocupacao.bloqueadas %></div><div class="l">Janelas bloqueadas no período</div></div>
+</div>
+<div class="grid grid-3">
+  <div class="card"><h2>Treinamentos por comprador</h2>
+    <% const m1 = Math.max(1, ...ind.porComprador.map(x => x.qtd)); ind.porComprador.forEach(x => { %><div class="bar-row"><span><%= x.nome %></span><div class="bar"><span style="width:<%= Math.round(x.qtd / m1 * 100) %>%"></span></div><strong><%= x.qtd %></strong></div><% }) %>
+    <% if (!ind.porComprador.length) { %><p class="muted">Sem dados.</p><% } %></div>
+  <div class="card"><h2>Categorias mais treinadas</h2>
+    <% const m2 = Math.max(1, ...ind.porCategoria.map(x => x.qtd)); ind.porCategoria.forEach(x => { %><div class="bar-row"><span><%= x.nome %></span><div class="bar"><span style="width:<%= Math.round(x.qtd / m2 * 100) %>%"></span></div><strong><%= x.qtd %></strong></div><% }) %>
+    <% if (!ind.porCategoria.length) { %><p class="muted">Sem dados.</p><% } %></div>
+  <div class="card"><h2>Cancelamentos reincidentes</h2>
+    <% ind.reincidentes.forEach(x => { %><p><strong><%= x.qtd %>×</strong> <%= x.nome %></p><% }) %>
+    <% if (!ind.reincidentes.length) { %><p class="muted">Nenhum fornecedor com 2 ou mais cancelamentos no período.</p><% } %></div>
+</div>
+<div class="card">
+  <h2>Agendamentos</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Protocolo</th><th>Data</th><th>Fornecedor</th><th>Marca</th><th>Categoria</th><th>Comprador</th><th>Status</th><th>Particip.</th></tr></thead>
+    <tbody>
+      <% if (!lista.length) { %><tr><td colspan="8" class="empty">Nenhum registro.</td></tr><% } %>
+      <% lista.forEach(a => { %><tr><td><a href="/rh/agendamentos/<%= a.id %>"><%= a.protocolo %></a></td><td class="nowrap"><%= U.dataBr(a.data) %></td><td><%= a.razao_social %><br><span class="muted small"><%= U.formatCnpj(a.cnpj) %></span></td><td><%= a.marca || a.fornecedor_marca || '-' %></td><td><%= a.categoria %></td><td><%= a.comprador_nome %></td><td><%- include('../partials/status', { s: a.status }) %></td><td><%= a.total_participantes ?? '-' %></td></tr><% }) %>
+    </tbody>
+  </table></div>
+</div>
+<%- include('../partials/rodape') %>

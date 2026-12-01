@@ -1,0 +1,27 @@
+<%- include('../partials/topo') %>
+<h1>Novo agendamento</h1>
+<%- include('../partials/passos', { etapa: 1 }) %>
+<% if (rasc.janelaId) { %><div class="alert alert-info">Horário pré-selecionado no calendário. Agora escolha o fornecedor.</div><% } %>
+<% if (bloqueio) { %>
+  <div class="alert alert-erro" role="alert">
+    <strong>Fornecedor penalizado.</strong> <%= bloqueio.fornecedor.razao_social %> (CNPJ <%= U.formatCnpj(bloqueio.fornecedor.cnpj) %>) não pode receber novos agendamentos até <strong><%= U.dataBr(bloqueio.penalidade.fim) %></strong>.<br>
+    <span class="small">Motivo: <%= bloqueio.penalidade.motivo %>. A penalidade vale para o CNPJ, independentemente do comprador.</span>
+  </div>
+<% } %>
+<div class="card">
+  <div class="card-title"><h2>Selecione o fornecedor</h2><a class="btn btn-sec btn-sm" href="/app/fornecedores/novo?voltar=agendar">+ Cadastrar novo fornecedor</a></div>
+  <form method="get" action="/app/agendar" class="filters mb">
+    <div class="field grow"><label for="q">Pesquisar por razão social, nome fantasia, marca ou CNPJ</label><input type="search" id="q" name="q" value="<%= q %>" placeholder="Ex.: Cimentos ou 11.222.333/0001-81"></div>
+    <button class="btn btn-sec">Pesquisar</button>
+  </form>
+  <% if (!lista.length) { %><p class="empty">Nenhum fornecedor encontrado. <a href="/app/fornecedores/novo?voltar=agendar">Cadastre um novo fornecedor</a>.</p><% } %>
+  <% lista.forEach(f => { %>
+    <form method="post" action="/app/agendar/fornecedor" class="janela-opcao">
+      <%- include('../partials/csrf') %>
+      <input type="hidden" name="fornecedor_id" value="<%= f.id %>">
+      <div><strong><%= f.razao_social %></strong><% if (f.nome_fantasia) { %> · <%= f.nome_fantasia %><% } %><br><span class="muted small">CNPJ <%= U.formatCnpj(f.cnpj) %><% if (f.marca) { %> · Marca: <%= f.marca %><% } %> · Rep.: <%= f.representante %></span></div>
+      <button class="btn btn-sm">Selecionar</button>
+    </form>
+  <% }) %>
+</div>
+<%- include('../partials/rodape') %>

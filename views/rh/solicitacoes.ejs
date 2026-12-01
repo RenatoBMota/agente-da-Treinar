@@ -1,0 +1,29 @@
+<%- include('../partials/topo') %>
+<h1>Solicitações de acesso</h1>
+<div class="card">
+  <div class="filters mb"><% [['pendente','Pendentes'],['aprovado','Aprovadas'],['recusado','Recusadas'],['bloqueado','Bloqueadas']].forEach(([v, n]) => { %><a class="btn btn-sm <%= status === v ? '' : 'btn-sec' %>" href="/rh/solicitacoes?status=<%= v %>"><%= n %></a><% }) %></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Solicitante</th><th>Setor / cargo</th><th>Matrícula</th><th>Data da solicitação</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+      <% if (!lista.length) { %><tr><td colspan="6" class="empty">Nenhuma solicitação.</td></tr><% } %>
+      <% lista.forEach(u => { %><tr>
+        <td><a href="/rh/usuarios/<%= u.id %>"><strong><%= u.nome %></strong></a><br><span class="muted small"><%= u.email %><%= u.telefone ? ' · ' + u.telefone : '' %></span></td>
+        <td><%= u.setor %><br><span class="muted small"><%= u.cargo %></span></td>
+        <td><%= u.matricula || '-' %></td>
+        <td class="nowrap"><%= U.dataBr(u.criado_em) %></td>
+        <td><span class="badge s-<%= u.status === 'bloqueado' ? 'bloqueado-usr' : u.status %>"><%= u.status %></span><% if (u.justificativa) { %><br><span class="muted small"><%= u.justificativa %></span><% } %></td>
+        <td class="acoes">
+          <% if (u.status === 'pendente' || u.status === 'recusado') { %>
+            <form method="post" action="/rh/solicitacoes/<%= u.id %>/aprovar" class="inline" data-confirm="Aprovar o acesso de <%= u.nome %>?"><%- include('../partials/csrf') %><button class="btn btn-sm">Aprovar</button></form>
+          <% } %>
+          <% if (u.status === 'pendente') { %>
+            <details style="display:inline-block"><summary class="btn btn-sm btn-sec">Recusar</summary>
+              <form method="post" action="/rh/solicitacoes/<%= u.id %>/recusar" style="min-width:220px;text-align:left"><%- include('../partials/csrf') %>
+                <input type="text" name="justificativa" placeholder="Justificativa (opcional)"><button class="btn btn-sm btn-perigo mt">Confirmar recusa</button></form></details>
+          <% } %>
+        </td>
+      </tr><% }) %>
+    </tbody>
+  </table></div>
+</div>
+<%- include('../partials/rodape') %>

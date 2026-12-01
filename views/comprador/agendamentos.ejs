@@ -1,0 +1,14 @@
+<%- include('../partials/topo') %>
+<div class="page-head">
+  <div><h1>Meus agendamentos</h1></div>
+  <div class="actions"><a class="btn" href="/app/agendar?novo=1">+ NOVO AGENDAMENTO</a></div>
+</div>
+<div class="card">
+  <div class="filters mb">
+    <% [['todos','Todos'],['proximos','Próximos'],['realizados','Realizados'],['cancelados','Cancelados / outros']].forEach(([k, n]) => { %>
+      <a class="btn btn-sm <%= filtro === k ? '' : 'btn-sec' %>" href="/app/agendamentos?filtro=<%= k %>"><%= n %></a>
+    <% }) %>
+  </div>
+  <%- include('../partials/tabela-agendamentos', { lista, base: '/app/agendamentos', mostrarComprador: false }) %>
+</div>
+<%- include('../partials/rodape') %>

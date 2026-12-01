@@ -1,0 +1,3 @@
+<% if (typeof erros !== 'undefined' && erros.length) { %>
+<div class="alert alert-erro" role="alert"><% if (erros.length === 1) { %><%= erros[0] %><% } else { %><strong>Corrija os itens abaixo:</strong><ul><% erros.forEach(e => { %><li><%= e %></li><% }) %></ul><% } %></div>
+<% } %>

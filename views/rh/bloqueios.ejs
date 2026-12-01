@@ -1,0 +1,26 @@
+<%- include('../partials/topo') %>
+<div class="page-head"><div><h1>Bloqueio de janelas</h1><p class="muted mt0">Bloqueie janelas por imprevistos sem excluir o cadastro original.</p></div></div>
+<div class="card">
+  <div class="card-title"><h2>Janelas bloqueadas</h2><a class="small" href="/rh/bloqueios<%= todas ? '' : '?todas=1' %>"><%= todas ? 'Mostrar só futuras' : 'Incluir passadas' %></a></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Data</th><th>Horário</th><th>Motivo</th><th>Bloqueada por</th><th></th></tr></thead>
+    <tbody>
+      <% if (!bloqueadas.length) { %><tr><td colspan="5" class="empty">Nenhuma janela bloqueada.</td></tr><% } %>
+      <% bloqueadas.forEach(j => { %><tr><td class="nowrap"><%= U.dataBr(j.data) %><br><span class="muted small"><%= U.diaSemana(j.data) %></span></td><td><%= U.hBr(j.hora_inicio) %>–<%= U.hBr(j.hora_fim) %></td><td><%= j.motivo_bloqueio %></td><td><%= j.bloqueado_por_nome || '-' %><br><span class="muted small"><%= U.dataBr(j.bloqueado_em) %></span></td>
+        <td class="acoes"><% if (j.data >= U.isoDate()) { %><form method="post" action="/rh/janelas/<%= j.id %>/desbloquear" class="inline"><%- include('../partials/csrf') %><button class="btn btn-sm">Desbloquear</button></form><% } %> <a class="btn btn-sm btn-sec" href="/rh/janelas/<%= j.id %>">Detalhes</a></td></tr><% }) %>
+    </tbody>
+  </table></div>
+</div>
+<div class="card">
+  <h2>Próximas janelas ativas</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Data</th><th>Horário</th><th>Reserva</th><th></th></tr></thead>
+    <tbody>
+      <% if (!proximas.length) { %><tr><td colspan="4" class="empty">Nenhuma janela futura.</td></tr><% } %>
+      <% proximas.forEach(j => { %><tr><td class="nowrap"><%= U.dataBr(j.data) %> <span class="muted small"><%= U.diaSemana(j.data) %></span></td><td><%= U.hBr(j.hora_inicio) %>–<%= U.hBr(j.hora_fim) %></td>
+        <td><%= j.ag_id ? `${j.protocolo} – ${j.razao_social}` : 'Livre' %></td>
+        <td class="acoes"><a class="btn btn-sm btn-perigo" href="/rh/janelas/<%= j.id %>/bloquear">Bloquear</a></td></tr><% }) %>
+    </tbody>
+  </table></div>
+</div>
+<%- include('../partials/rodape') %>

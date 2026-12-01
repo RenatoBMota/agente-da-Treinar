@@ -1,0 +1,47 @@
+<%
+  // Parâmetros: cal, base, dia, modo ('rh' | 'comprador' | 'selecao')
+  const rotuloDia = { disponivel: 'Disponível', reduzida: 'Disponibilidade reduzida', lotado: 'Lotado', agendado: 'Agendado', bloqueado: 'Bloqueado', passado: 'Encerrado' };
+  const linkJanela = (j) => {
+    if (modo === 'rh') return `/rh/janelas/${j.id}`;
+    if (modo === 'comprador') { if (j.propria && j.ag_id) return `/app/agendamentos/${j.ag_id}`; if (j.situacao === 'disponivel') return `/app/agendar/janela/${j.id}`; }
+    return null;
+  };
+  const textoChip = (j) => {
+    const h = U.hBr(j.hora_inicio);
+    if (j.situacao === 'bloqueado') return `${h} Bloqueado`;
+    if (j.situacao === 'agendado') return modo === 'rh' || j.propria ? `${h} ${j.nome_fantasia || j.razao_social}` : `${h} Ocupado`;
+    if (j.situacao === 'encerrado') return `${h} Encerrado`;
+    return `${h} Livre`;
+  };
+%>
+<div class="cal-head">
+  <a class="btn btn-sec btn-sm" href="<%= base %>?ano=<%= cal.anterior.ano %>&mes=<%= cal.anterior.mes %>" aria-label="Mês anterior">‹ Anterior</a>
+  <h2><%= cal.nomeMes %> <%= cal.ano %></h2>
+  <a class="btn btn-sec btn-sm" href="<%= base %>?ano=<%= cal.proximo.ano %>&mes=<%= cal.proximo.mes %>" aria-label="Próximo mês">Próximo ›</a>
+</div>
+<div class="table-wrap">
+<table class="cal">
+  <thead><tr><% U.DIAS_CURTOS.forEach(d => { %><th><%= d %></th><% }) %></tr></thead>
+  <tbody>
+  <% cal.semanas.forEach(sem => { %><tr>
+    <% sem.forEach(d => { if (!d) { %><td class="vazio"></td><% return; } %>
+      <td class="<%= d.status ? 'd-' + d.status : '' %> <%= d.hoje ? 'hoje' : '' %> <%= dia === d.data ? 'sel' : '' %>" <% if (d.status) { %>title="<%= rotuloDia[d.status] %>"<% } %>>
+        <% if (d.janelas.length || modo === 'rh') { %><a class="dia" href="<%= base %>?dia=<%= d.data %>" aria-label="<%= U.dataBr(d.data) %><%= d.status ? ' – ' + rotuloDia[d.status] : '' %>"></a><% } %>
+        <div class="num"><span><%= d.dia %></span><% if (d.feriado) { %><span class="feriado-tag" title="<%= d.feriado %>">Feriado</span><% } %></div>
+        <% d.janelas.forEach(j => { const href = linkJanela(j); const cls = `chip ${j.situacao} ${j.propria && j.ag_id ? 'propria' : ''}`; %>
+          <% if (href) { %><a class="<%= cls %>" href="<%= href %>"><%= textoChip(j) %></a><% } else { %><span class="<%= cls %>"><%= textoChip(j) %></span><% } %>
+        <% }) %>
+        <% if (d.status) { %><span class="marcador"><%= d.status === 'disponivel' || d.status === 'reduzida' ? d.livres + ' livre' + (d.livres > 1 ? 's' : '') : rotuloDia[d.status] %></span><% } %>
+      </td>
+    <% }) %>
+  </tr><% }) %>
+  </tbody>
+</table>
+</div>
+<div class="legend-cal" aria-label="Legenda">
+  <span class="lg-disponivel">Verde: disponível</span>
+  <span class="lg-agendado">Azul: agendado</span>
+  <span class="lg-reduzida">Amarelo: disponibilidade reduzida</span>
+  <% if (modo === 'rh') { %><span class="lg-bloqueado">Cinza: bloqueado</span><% } %>
+  <span class="lg-lotado">Vermelho: indisponível/lotado</span>
+</div>

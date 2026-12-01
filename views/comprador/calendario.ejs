@@ -1,0 +1,23 @@
+<%- include('../partials/topo') %>
+<div class="page-head">
+  <div><h1>Calendário de treinamentos</h1><p class="muted mt0">Datas disponibilizadas pelo RH. Clique em um horário livre para agendar.</p></div>
+  <div class="actions"><a class="btn" href="/app/agendar?novo=1">+ NOVO AGENDAMENTO</a></div>
+</div>
+<div class="card"><%- include('../partials/calendario', { cal, base: '/app/calendario', dia, modo: 'comprador' }) %></div>
+<% if (dia) { %>
+<div class="card">
+  <h2><%= U.dataBr(dia) %> · <%= U.diaSemana(dia) %></h2>
+  <% if (!janelasDia.length) { %><p class="muted">Nenhuma janela de treinamento nesta data.</p><% } %>
+  <% janelasDia.forEach(j => { %>
+    <div class="janela-opcao">
+      <div><%- include('../partials/janela-resumo', { j }) %></div>
+      <div>
+        <% if (j.situacao === 'disponivel') { %><a class="btn btn-sm" href="/app/agendar/janela/<%= j.id %>">Agendar este horário</a>
+        <% } else if (j.propria && j.ag_id) { %><a class="btn btn-sec btn-sm" href="/app/agendamentos/<%= j.ag_id %>">Seu agendamento</a>
+        <% } else { %><span class="badge s-<%= j.situacao === 'agendado' ? 'cancelado_empresa' : 'encerrado' %>"><%= j.situacao === 'agendado' ? 'Ocupado' : 'Encerrado' %></span><% } %>
+      </div>
+    </div>
+  <% }) %>
+</div>
+<% } %>
+<%- include('../partials/rodape') %>

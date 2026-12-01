@@ -1,0 +1,28 @@
+<%- include('../partials/topo') %>
+<h1>Histórico de auditoria</h1>
+<p class="muted"><%= total %> registro(s). Todas as operações relevantes ficam registradas com usuário, data e hora.</p>
+<div class="card">
+  <form method="get" class="filters mb">
+    <div class="field"><label for="acao">Ação</label><select id="acao" name="acao"><option value="">Todas</option><% Object.entries(ACOES).forEach(([k, n]) => { %><option value="<%= k %>" <%= f.acao === k ? 'selected' : '' %>><%= n %></option><% }) %></select></div>
+    <div class="field"><label for="usuario">Usuário</label><input type="text" id="usuario" name="usuario" value="<%= f.usuario %>"></div>
+    <div class="field"><label for="de">De</label><input type="date" id="de" name="de" value="<%= f.de %>"></div>
+    <div class="field"><label for="ate">Até</label><input type="date" id="ate" name="ate" value="<%= f.ate %>"></div>
+    <button class="btn btn-sec">Filtrar</button>
+  </form>
+  <div class="table-wrap"><table><thead><tr><th>Data/hora</th><th>Usuário</th><th>Ação</th><th>Registro</th><th>Detalhes</th></tr></thead><tbody>
+    <% if (!lista.length) { %><tr><td colspan="5" class="empty">Nenhum registro.</td></tr><% } %>
+    <% lista.forEach(a => {
+      const links = { agendamento: '/rh/agendamentos/', janela: '/rh/janelas/', fornecedor: '/rh/fornecedores/', usuario: '/rh/usuarios/' };
+      const det = a.detalhes ? JSON.parse(a.detalhes) : null; %>
+      <tr><td class="nowrap"><%= U.dataBr(a.em) %></td><td><%= a.usuario_nome || 'Sistema' %><% if (a.ip) { %><br><span class="muted small mono"><%= a.ip %></span><% } %></td><td><%= ACOES[a.acao] || a.acao %></td>
+        <td><% if (a.entidade && a.entidade_id && links[a.entidade]) { %><a href="<%= links[a.entidade] + a.entidade_id %>"><%= a.entidade %> #<%= a.entidade_id %></a><% } else { %><%= a.entidade || '' %><% } %></td>
+        <td class="small mono" style="max-width:360px;overflow-wrap:anywhere"><%= det ? Object.entries(det).map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : v}`).join(' · ') : '' %></td></tr>
+    <% }) %>
+  </tbody></table></div>
+  <% if (paginas > 1) { %><div class="paginacao">
+    <% if (pagina > 1) { %><a class="btn btn-sm btn-sec" href="?<%= qs %>&pagina=<%= pagina - 1 %>">‹ Anterior</a><% } %>
+    <span class="small muted" style="align-self:center">Página <%= pagina %> de <%= paginas %></span>
+    <% if (pagina < paginas) { %><a class="btn btn-sm btn-sec" href="?<%= qs %>&pagina=<%= pagina + 1 %>">Próxima ›</a><% } %>
+  </div><% } %>
+</div>
+<%- include('../partials/rodape') %>

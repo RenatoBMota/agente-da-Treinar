@@ -1,0 +1,189 @@
+'use strict';
+const { all, get, run, tx } = require('../db');
+const U = require('../util');
+
+const ATIVOS_SQL = "('agendado','confirmado','realizado','nao_compareceu')";
+
+function janelaComAgendamento(id) {
+  return get(
+    `SELECT j.*, a.id AS ag_id, a.protocolo, a.status AS ag_status, a.comprador_id, a.tema,
+            f.razao_social, f.nome_fantasia, f.cnpj, u.nome AS comprador_nome
+       FROM janelas j
+       LEFT JOIN agendamentos a ON a.janela_id = j.id AND a.status IN ${ATIVOS_SQL}
+       LEFT JOIN fornecedores f ON f.id = a.fornecedor_id
+       LEFT JOIN usuarios u ON u.id = a.comprador_id
+      WHERE j.id = ?`, id,
+  );
+}
+
+function conflitos(data, horaInicio, horaFim, ignorarId = 0) {
+  const ini = U.toMin(horaInicio);
+  const fim = U.toMin(horaFim);
+  return all('SELECT * FROM janelas WHERE data = ? AND id <> ?', data, ignorarId)
+    .filter((j) => ini < U.toMin(j.hora_fim) && U.toMin(j.hora_inicio) < fim);
+}
+
+/** Valida e normaliza os parâmetros de criação de disponibilidade. Retorna { erros, p }. */
+function normalizarParametros(body) {
+  const erros = [];
+  const p = {
+    modo: body.modo === 'recorrente' ? 'recorrente' : 'unica',
+    data: body.data,
+    data_inicio: body.data_inicio,
+    data_fim: body.data_fim,
+    dias: [].concat(body.dias || []).map(Number).filter((n) => n >= 0 && n <= 6),
+    turno: ['manha', 'tarde', 'noite'].includes(body.turno) ? body.turno : null,
+    hora_inicio: body.hora_inicio,
+    duracao: parseInt(body.duracao, 10),
+    intervalo: parseInt(body.intervalo, 10) || 0,
+    qtd_turmas: parseInt(body.qtd_turmas, 10),
+    capacidade: parseInt(body.capacidade, 10),
+    status: body.status === 'bloqueado' ? 'bloqueado' : 'disponivel',
+    pular_feriados: body.pular_feriados !== '0',
+  };
+  const reData = /^\d{4}-\d{2}-\d{2}$/;
+  if (p.modo === 'unica' && !reData.test(p.data || '')) erros.push('Informe a data.');
+  if (p.modo === 'recorrente') {
+    if (!reData.test(p.data_inicio || '') || !reData.test(p.data_fim || '')) erros.push('Informe o período (data inicial e final).');
+    else if (p.data_fim < p.data_inicio) erros.push('A data final deve ser posterior à inicial.');
+    else if ((U.parseDate(p.data_fim) - U.parseDate(p.data_inicio)) / 86400000 > 366) erros.push('O período máximo é de 1 ano.');
+    if (!p.dias.length) erros.push('Selecione ao menos um dia da semana.');
+  }
+  if (!p.turno) erros.push('Selecione o turno.');
+  if (!/^\d{2}:\d{2}$/.test(p.hora_inicio || '')) erros.push('Informe o horário inicial.');
+  if (!(p.duracao >= 10 && p.duracao <= 600)) erros.push('Duração deve estar entre 10 e 600 minutos.');
+  if (!(p.intervalo >= 0 && p.intervalo <= 240)) erros.push('Intervalo inválido.');
+  if (!(p.qtd_turmas >= 1 && p.qtd_turmas <= 10)) erros.push('Quantidade de turmas deve estar entre 1 e 10.');
+  if (!(p.capacidade >= 1 && p.capacidade <= 500)) erros.push('Capacidade inválida.');
+  if (!erros.length) {
+    p.hora_fim = U.horaFim(p.hora_inicio, p.duracao, p.intervalo, p.qtd_turmas);
+    if (U.toMin(p.hora_fim) > 24 * 60) erros.push('As turmas ultrapassam a meia-noite.');
+  }
+  return { erros, p };
+}
+
+/** Gera a prévia das datas que serão criadas, apontando feriados, conflitos e datas passadas. */
+function previa(p) {
+  const datas = [];
+  if (p.modo === 'unica') datas.push(p.data);
+  else {
+    for (let d = p.data_inicio; d <= p.data_fim; d = U.addDays(d, 1)) {
+      if (p.dias.includes(U.parseDate(d).getDay())) datas.push(d);
+    }
+  }
+  const hoje = U.isoDate();
+  return datas.map((data) => {
+    const item = { data, diaSemana: U.diaSemana(data), situacao: 'ok', detalhe: '' };
+    const feriado = get('SELECT * FROM feriados WHERE data = ?', data);
+    const conf = conflitos(data, p.hora_inicio, p.hora_fim);
+    if (data < hoje) { item.situacao = 'passado'; item.detalhe = 'Data já passou'; }
+    else if (conf.length) { item.situacao = 'conflito'; item.detalhe = `Conflita com janela ${U.hBr(conf[0].hora_inicio)}–${U.hBr(conf[0].hora_fim)}`; }
+    else if (feriado && p.pular_feriados) { item.situacao = 'feriado'; item.detalhe = `Feriado: ${feriado.descricao}`; }
+    return item;
+  });
+}
+
+function criar(p, usuarioId) {
+  const itens = previa(p).filter((i) => i.situacao === 'ok');
+  const lote = itens.length > 1 ? U.token(8) : null;
+  return tx(() => {
+    const ids = [];
+    for (const it of itens) {
+      // revalida dentro da transação para evitar sobreposição criada em paralelo
+      if (conflitos(it.data, p.hora_inicio, p.hora_fim).length) continue;
+      const r = run(
+        `INSERT INTO janelas (data, turno, hora_inicio, hora_fim, duracao_min, intervalo_min, qtd_turmas, capacidade, status, lote, criado_por)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        it.data, p.turno, p.hora_inicio, p.hora_fim, p.duracao, p.intervalo, p.qtd_turmas, p.capacidade, p.status, lote, usuarioId,
+      );
+      ids.push(Number(r.lastInsertRowid));
+    }
+    return { ids, lote };
+  });
+}
+
+/** Uma janela pode ser reservada se estiver disponível, sem reserva ativa e ainda não tiver começado. */
+function reservavel(j) {
+  if (!j || j.status !== 'disponivel' || j.ag_id) return false;
+  return U.parseDateTime(j.data, j.hora_inicio) > new Date();
+}
+
+function situacaoJanela(j) {
+  if (j.status === 'bloqueado') return 'bloqueado';
+  if (j.ag_id) return 'agendado';
+  if (U.parseDateTime(j.data, j.hora_inicio) <= new Date()) return 'encerrado';
+  return 'disponivel';
+}
+
+/**
+ * Monta o calendário mensal. Para o comprador, janelas bloqueadas não aparecem e
+ * reservas de outros compradores aparecem apenas como "Ocupado".
+ */
+function calendarioMes(ano, mes, { perfil, usuarioId }) {
+  const primeiro = new Date(ano, mes - 1, 1);
+  const ultimo = new Date(ano, mes, 0);
+  const inicio = U.isoDate(primeiro);
+  const fim = U.isoDate(ultimo);
+  const janelas = all(
+    `SELECT j.*, a.id AS ag_id, a.protocolo, a.status AS ag_status, a.comprador_id, a.tema,
+            f.razao_social, f.nome_fantasia
+       FROM janelas j
+       LEFT JOIN agendamentos a ON a.janela_id = j.id AND a.status IN ${ATIVOS_SQL}
+       LEFT JOIN fornecedores f ON f.id = a.fornecedor_id
+      WHERE j.data BETWEEN ? AND ?
+      ORDER BY j.data, j.hora_inicio`, inicio, fim,
+  );
+  const feriados = Object.fromEntries(all('SELECT data, descricao FROM feriados WHERE data BETWEEN ? AND ?', inicio, fim).map((f) => [f.data, f.descricao]));
+  const porDia = {};
+  for (const j of janelas) {
+    j.situacao = situacaoJanela(j);
+    j.turmas = U.turmasDaJanela(j);
+    if (perfil === 'comprador') {
+      if (j.situacao === 'bloqueado') continue;
+      j.propria = j.comprador_id === usuarioId;
+      if (j.ag_id && !j.propria) { j.razao_social = null; j.nome_fantasia = null; j.tema = null; j.protocolo = null; }
+    }
+    (porDia[j.data] ||= []).push(j);
+  }
+  const hoje = U.isoDate();
+  const semanas = [];
+  let semana = new Array(primeiro.getDay()).fill(null);
+  for (let d = 1; d <= ultimo.getDate(); d++) {
+    const data = U.isoDate(new Date(ano, mes - 1, d));
+    const js = porDia[data] || [];
+    const livres = js.filter((j) => j.situacao === 'disponivel').length;
+    const ocupadas = js.filter((j) => j.situacao === 'agendado').length;
+    const bloqueadas = js.filter((j) => j.situacao === 'bloqueado').length;
+    let status = null;
+    if (js.length) {
+      if (data < hoje) status = 'passado';
+      else if (livres === js.length) status = 'disponivel';
+      else if (livres > 0) status = 'reduzida';
+      else if (bloqueadas === js.length) status = 'bloqueado';
+      else if (ocupadas > 0 && ocupadas === js.length) status = perfil === 'rh' ? 'agendado' : 'lotado';
+      else status = 'lotado';
+    }
+    semana.push({ dia: d, data, janelas: js, livres, status, hoje: data === hoje, feriado: feriados[data] || null });
+    if (semana.length === 7) { semanas.push(semana); semana = []; }
+  }
+  if (semana.length) { while (semana.length < 7) semana.push(null); semanas.push(semana); }
+  return { ano, mes, nomeMes: U.MESES[mes - 1], semanas, anterior: navMes(ano, mes, -1), proximo: navMes(ano, mes, 1) };
+}
+
+function navMes(ano, mes, delta) {
+  const d = new Date(ano, mes - 1 + delta, 1);
+  return { ano: d.getFullYear(), mes: d.getMonth() + 1 };
+}
+
+function janelasDisponiveisNoDia(data) {
+  return all(
+    `SELECT j.*, a.id AS ag_id FROM janelas j
+       LEFT JOIN agendamentos a ON a.janela_id = j.id AND a.status IN ${ATIVOS_SQL}
+      WHERE j.data = ? ORDER BY j.hora_inicio`, data,
+  ).filter(reservavel).map((j) => ({ ...j, turmas: U.turmasDaJanela(j) }));
+}
+
+module.exports = {
+  ATIVOS_SQL, janelaComAgendamento, conflitos, normalizarParametros, previa, criar, reservavel, situacaoJanela,
+  calendarioMes, janelasDisponiveisNoDia,
+};

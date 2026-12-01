@@ -1,0 +1,30 @@
+<%- include('../partials/topo') %>
+<% const reag = typeof reagendando !== 'undefined' ? reagendando : null; %>
+<h1><%= titulo %></h1>
+<% if (!reag) { %><%- include('../partials/passos', { etapa: 2 }) %><% } else { %>
+  <div class="alert alert-info">Escolha a nova data. Data atual: <strong><%= U.dataBr(reag.data) %></strong> (<%= U.hBr(reag.hora_inicio) %>–<%= U.hBr(reag.hora_fim) %>). O reagendamento gera um novo protocolo e um novo comprovante.</div>
+<% } %>
+<p class="muted">Fornecedor: <strong><%= fornecedor.razao_social %></strong> · CNPJ <%= U.formatCnpj(fornecedor.cnpj) %> <% if (!reag) { %>· <a href="/app/agendar">trocar</a><% } %></p>
+<div class="grid" style="grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);" id="grid-data">
+  <div class="card"><%- include('../partials/calendario', { cal, base, dia, modo: 'selecao' }) %></div>
+  <div class="card">
+    <% if (!dia) { %>
+      <h2>Escolha uma data</h2>
+      <p class="muted">Somente dias em verde ou amarelo possuem horários disponíveis. Selecione um dia no calendário para ver as janelas.</p>
+    <% } else { %>
+      <h2><%= U.dataBr(dia) %> · <%= U.diaSemana(dia) %></h2>
+      <% if (!janelasDia.length) { %><p class="muted">Não há janelas disponíveis nesta data. Escolha outro dia.</p><% } %>
+      <% janelasDia.forEach(j => { %>
+        <form method="post" action="<%= acao %>" class="janela-opcao">
+          <%- include('../partials/csrf') %>
+          <input type="hidden" name="janela_id" value="<%= j.id %>">
+          <div><strong><%= U.TURNOS[j.turno] %> · <%= U.hBr(j.hora_inicio) %>–<%= U.hBr(j.hora_fim) %></strong>
+            <div class="turmas"><% j.turmas.forEach(t => { %><%= t.numero %>ª turma: <%= U.hBr(t.inicio) %>–<%= U.hBr(t.fim) %><br><% }) %>Capacidade: <%= j.capacidade %> participantes por turma</div></div>
+          <button class="btn btn-sm"><%= reag ? 'Reagendar para este horário' : 'Selecionar' %></button>
+        </form>
+      <% }) %>
+    <% } %>
+  </div>
+</div>
+<style>@media (max-width: 900px) { #grid-data { grid-template-columns: minmax(0, 1fr) !important; } }</style>
+<%- include('../partials/rodape') %>

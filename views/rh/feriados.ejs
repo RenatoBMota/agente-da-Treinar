@@ -1,0 +1,20 @@
+<%- include('../partials/topo') %>
+<h1>Configurações</h1>
+<%- include('partials-config-nav') %>
+<div class="grid grid-2">
+  <form method="post" action="/rh/configuracoes/feriados" class="card">
+    <%- include('../partials/csrf') %>
+    <h2>Cadastrar feriado</h2>
+    <p class="small muted">O cadastro recorrente de disponibilidade não gera janelas nos feriados.</p>
+    <div class="field"><label class="req" for="data">Data</label><input type="date" id="data" name="data" required></div>
+    <div class="field"><label class="req" for="descricao">Descrição</label><input type="text" id="descricao" name="descricao" required></div>
+    <button class="btn">Adicionar</button>
+  </form>
+  <div class="card"><h2>Feriados</h2>
+    <div class="table-wrap"><table><thead><tr><th>Data</th><th>Descrição</th><th></th></tr></thead><tbody>
+      <% if (!lista.length) { %><tr><td colspan="3" class="empty">Nenhum feriado cadastrado.</td></tr><% } %>
+      <% lista.forEach(f => { %><tr><td class="nowrap"><%= U.dataBr(f.data) %> <span class="muted small"><%= U.diaSemana(f.data) %></span></td><td><%= f.descricao %></td>
+        <td class="acoes"><form method="post" action="/rh/configuracoes/feriados/<%= f.id %>/excluir" class="inline" data-confirm="Excluir este feriado?"><%- include('../partials/csrf') %><button class="btn btn-sm btn-sec">Excluir</button></form></td></tr><% }) %>
+    </tbody></table></div></div>
+</div>
+<%- include('../partials/rodape') %>

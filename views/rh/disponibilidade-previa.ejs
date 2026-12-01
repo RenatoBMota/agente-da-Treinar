@@ -1,0 +1,22 @@
+<%- include('../partials/topo') %>
+<h1>Prévia da disponibilidade</h1>
+<% const ok = itens.filter(i => i.situacao === 'ok').length; %>
+<div class="card">
+  <p><strong><%= ok %></strong> janela(s) serão criadas · <%= U.TURNOS[p.turno] %> · <%= turmas.map(t => `${t.numero}ª turma ${U.hBr(t.inicio)}–${U.hBr(t.fim)}`).join(' · ') %> · <%= p.capacidade %> participantes/turma<%= p.status === 'bloqueado' ? ' · status inicial: bloqueado' : '' %></p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Data</th><th>Dia</th><th>Situação</th></tr></thead>
+    <tbody>
+      <% if (!itens.length) { %><tr><td colspan="3" class="empty">Nenhuma data no período para os dias selecionados.</td></tr><% } %>
+      <% itens.forEach(i => { %><tr><td><%= U.dataBr(i.data) %></td><td><%= i.diaSemana %></td>
+        <td><% if (i.situacao === 'ok') { %><span class="badge s-ok">Será criada</span><% } else { %><span class="badge s-<%= i.situacao %>">Ignorada</span> <span class="small muted"><%= i.detalhe %></span><% } %></td></tr><% }) %>
+    </tbody>
+  </table></div>
+</div>
+<form method="post" action="/rh/disponibilidade/criar" class="card">
+  <%- include('../partials/csrf') %>
+  <% ['modo','data','data_inicio','data_fim','turno','hora_inicio','duracao','intervalo','qtd_turmas','capacidade','status'].forEach(c => { %><input type="hidden" name="<%= c %>" value="<%= p[c] ?? '' %>"><% }) %>
+  <% p.dias.forEach(d => { %><input type="hidden" name="dias" value="<%= d %>"><% }) %>
+  <input type="hidden" name="pular_feriados" value="<%= p.pular_feriados ? '1' : '0' %>">
+  <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-sec" formaction="/rh/disponibilidade/ajustar">Voltar e ajustar</button><button class="btn" <%= ok ? '' : 'disabled' %>>Confirmar e criar <%= ok %> janela(s)</button></div>
+</form>
+<%- include('../partials/rodape') %>

@@ -1,0 +1,19 @@
+<%- include('../partials/topo') %>
+<h1>Controle de realização</h1>
+<p class="muted">Registre a execução dos treinamentos: participantes por turma, treinador e observações.</p>
+<div class="card">
+  <h2>Aguardando registro (<%= pendentes.length %>)</h2>
+  <%- include('../partials/tabela-agendamentos', { lista: pendentes, base: '/rh/agendamentos', mostrarComprador: true }) %>
+</div>
+<div class="card">
+  <h2>Registrados recentemente</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Protocolo</th><th>Data</th><th>Fornecedor</th><th>Status</th><th>Participantes</th><th>Treinador</th></tr></thead>
+    <tbody>
+      <% if (!registrados.length) { %><tr><td colspan="6" class="empty">Nenhum registro.</td></tr><% } %>
+      <% registrados.forEach(a => { %><tr><td><a href="/rh/agendamentos/<%= a.id %>"><%= a.protocolo %></a></td><td><%= U.dataBr(a.data) %></td><td><%= a.razao_social %></td><td><%- include('../partials/status', { s: a.status }) %></td>
+        <td><%= a.participantes_lista ? `${a.total_participantes} (${a.participantes_lista.join(' + ')})` : '-' %></td><td><%= a.treinador_realizado || '-' %></td></tr><% }) %>
+    </tbody>
+  </table></div>
+</div>
+<%- include('../partials/rodape') %>

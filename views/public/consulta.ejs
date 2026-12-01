@@ -1,0 +1,21 @@
+<%- include('../partials/topo') %>
+<div style="max-width:520px;margin:32px auto;padding:0 16px">
+  <div class="card">
+    <p class="muted small mt0">TRAINING HUB · Consulta de agendamento</p>
+    <% if (!ag) { %>
+      <h1>Agendamento não encontrado</h1>
+      <p>O código consultado é inválido.</p>
+    <% } else { %>
+      <h1><%= ag.protocolo %></h1>
+      <p><%- include('../partials/status', { s: ag.status }) %></p>
+      <dl class="info">
+        <dt>Fornecedor</dt><dd><%= ag.razao_social %></dd>
+        <dt>CNPJ</dt><dd><%= U.formatCnpj(ag.cnpj) %></dd>
+        <dt>Tema</dt><dd><%= ag.tema %></dd>
+        <dt>Data</dt><dd><%= U.dataBr(ag.data) %> (<%= U.diaSemana(ag.data) %>)</dd>
+        <dt>Horários</dt><dd><% turmas.forEach(t => { %><%= t.numero %>ª turma: <%= U.hBr(t.inicio) %>–<%= U.hBr(t.fim) %><br><% }) %></dd>
+      </dl>
+    <% } %>
+  </div>
+</div>
+<%- include('../partials/rodape') %>

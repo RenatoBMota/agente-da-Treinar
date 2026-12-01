@@ -1,0 +1,14 @@
+<%- include('../partials/auth-abre') %>
+<h1>Recuperar senha</h1>
+<% if (enviado) { %>
+  <div class="alert alert-sucesso">Se o e-mail estiver cadastrado e ativo, você receberá um link individual para definir uma nova senha. O link tem prazo de validade e só pode ser usado uma vez.</div>
+<% } else { %>
+  <p class="muted">Informe o e-mail cadastrado para receber o link de recuperação.</p>
+  <form method="post" action="/esqueci-senha">
+    <%- include('../partials/csrf') %>
+    <div class="field"><label for="email">E-mail corporativo</label><input type="email" id="email" name="email" required autofocus></div>
+    <button class="btn btn-block">Enviar link</button>
+  </form>
+<% } %>
+<div class="auth-links"><a href="/login">← Voltar ao login</a></div>
+<%- include('../partials/auth-fecha') %>

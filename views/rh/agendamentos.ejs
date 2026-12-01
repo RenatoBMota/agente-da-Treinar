@@ -1,0 +1,17 @@
+<%- include('../partials/topo') %>
+<div class="page-head"><div><h1>Agendamentos</h1><p class="muted mt0"><%= lista.length %> registro(s)</p></div>
+  <div class="actions"><% if (analise) { %><a class="btn btn-sec" href="/rh/agendamentos">Ver todos</a><% } else { %><a class="btn btn-sec" href="/rh/agendamentos?analise=1">Cancelamentos a analisar</a><% } %></div></div>
+<div class="card">
+  <form method="get" class="filters mb">
+    <div class="field"><label for="protocolo">Protocolo</label><input type="text" id="protocolo" name="protocolo" value="<%= f.protocolo %>"></div>
+    <div class="field"><label for="de">De</label><input type="date" id="de" name="de" value="<%= f.de %>"></div>
+    <div class="field"><label for="ate">Até</label><input type="date" id="ate" name="ate" value="<%= f.ate %>"></div>
+    <div class="field"><label for="fornecedor">Fornecedor / CNPJ</label><input type="text" id="fornecedor" name="fornecedor" value="<%= f.fornecedor %>"></div>
+    <div class="field"><label for="comprador">Comprador</label><input type="text" id="comprador" name="comprador" value="<%= f.comprador %>"></div>
+    <div class="field"><label for="categoria">Categoria</label><select id="categoria" name="categoria"><option value="">Todas</option><% categorias.forEach(c => { %><option <%= f.categoria === c ? 'selected' : '' %>><%= c %></option><% }) %></select></div>
+    <div class="field"><label for="status">Status</label><select id="status" name="status"><option value="">Todos</option><% Object.entries(U.STATUS_AGENDAMENTO).forEach(([v, n]) => { %><option value="<%= v %>" <%= f.status === v ? 'selected' : '' %>><%= n %></option><% }) %></select></div>
+    <button class="btn btn-sec">Filtrar</button>
+  </form>
+  <%- include('../partials/tabela-agendamentos', { lista, base: '/rh/agendamentos', mostrarComprador: true }) %>
+</div>
+<%- include('../partials/rodape') %>

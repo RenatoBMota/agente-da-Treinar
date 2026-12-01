@@ -1,0 +1,16 @@
+<%- include('../partials/auth-abre') %>
+<h1>Alterar senha</h1>
+<% if (user.senha_temporaria) { %><div class="alert alert-info">Este é seu primeiro acesso. Para continuar, crie uma senha pessoal.</div><% } %>
+<%- include('../partials/erros') %>
+<form method="post" action="/trocar-senha" novalidate>
+  <%- include('../partials/csrf') %>
+  <div class="field"><label for="atual">Senha atual <% if (user.senha_temporaria) { %><span class="hint">(senha temporária)</span><% } %></label><input type="password" id="atual" name="atual" autocomplete="current-password" required></div>
+  <div class="field"><label for="nova">Nova senha <span class="hint">(mín. 8 caracteres, com letras e números)</span></label><input type="password" id="nova" name="nova" autocomplete="new-password" required minlength="8"></div>
+  <div class="field"><label for="confirmacao">Confirmação da nova senha</label><input type="password" id="confirmacao" name="confirmacao" autocomplete="new-password" required></div>
+  <button class="btn btn-block">Salvar nova senha</button>
+</form>
+<div class="auth-links">
+  <% if (!user.senha_temporaria) { %><a href="/">← Voltar</a><% } %>
+  <form method="post" action="/logout" class="inline"><%- include('../partials/csrf') %><button class="btn-link" style="color:var(--primaria-2)">Sair</button></form>
+</div>
+<%- include('../partials/auth-fecha') %>

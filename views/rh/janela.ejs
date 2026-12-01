@@ -1,0 +1,61 @@
+<%- include('../partials/topo') %>
+<% const rot = { disponivel: 'Disponível', agendado: 'Agendado', bloqueado: 'Bloqueado', encerrado: 'Encerrado' }; %>
+<div class="page-head">
+  <div><p class="muted small mt0"><a href="/rh/calendario?dia=<%= j.data %>">← Calendário</a></p>
+    <h1>Janela de <%= U.dataBr(j.data) %> <span class="badge s-<%= j.situacao %>"><%= rot[j.situacao] %></span></h1>
+    <p class="muted mt0"><%= U.diaSemana(j.data) %> · <%= U.TURNOS[j.turno] %> · <%= U.hBr(j.hora_inicio) %>–<%= U.hBr(j.hora_fim) %></p></div>
+  <div class="actions">
+    <% if (j.status === 'disponivel') { %><a class="btn btn-perigo" href="/rh/janelas/<%= j.id %>/bloquear">Bloquear janela</a><% } %>
+    <% if (j.status === 'bloqueado') { %><form method="post" action="/rh/janelas/<%= j.id %>/desbloquear" class="inline"><%- include('../partials/csrf') %><button class="btn">Desbloquear</button></form><% } %>
+  </div>
+</div>
+<div class="grid grid-2">
+  <div class="card">
+    <h2>Configuração</h2>
+    <dl class="info">
+      <dt>Turmas</dt><dd><% j.turmas.forEach(t => { %><%= t.numero %>ª turma: <%= U.hBr(t.inicio) %>–<%= U.hBr(t.fim) %><br><% }) %></dd>
+      <dt>Duração / intervalo</dt><dd><%= j.duracao_min %> min / <%= j.intervalo_min %> min</dd>
+      <dt>Capacidade</dt><dd><%= j.capacidade %> participantes por turma</dd>
+      <% if (j.status === 'bloqueado') { %><dt>Motivo do bloqueio</dt><dd><%= j.motivo_bloqueio %></dd><dt>Bloqueada em</dt><dd><%= U.dataBr(j.bloqueado_em) %></dd><% } %>
+      <dt>Criada em</dt><dd><%= U.dataBr(j.criado_em) %><%= j.lote ? ' (cadastro em lote)' : '' %></dd>
+    </dl>
+  </div>
+  <div class="card">
+    <h2>Reserva</h2>
+    <% if (j.ag_id) { %>
+      <p><a href="/rh/agendamentos/<%= j.ag_id %>"><strong><%= j.protocolo %></strong></a> <%- include('../partials/status', { s: j.ag_status }) %></p>
+      <p><%= j.razao_social %> · CNPJ <%= U.formatCnpj(j.cnpj) %><br><span class="muted"><%= j.tema %> · comprador: <%= j.comprador_nome %></span></p>
+    <% } else { %><p class="muted">Sem reserva ativa.</p><% } %>
+    <% if (todos.length) { %><h3 class="mt">Histórico de reservas</h3><% todos.forEach(a => { %><p class="small"><a href="/rh/agendamentos/<%= a.id %>"><%= a.protocolo %></a> · <%= a.razao_social %> · <%- include('../partials/status', { s: a.status }) %></p><% }) %><% } %>
+  </div>
+</div>
+<% if (!j.ag_id && j.situacao !== 'encerrado') { %>
+<details class="acao"><summary>Editar horários e capacidade</summary>
+  <form method="post" action="/rh/janelas/<%= j.id %>/editar">
+    <%- include('../partials/csrf') %>
+    <div class="grid grid-3">
+      <div class="field"><label for="turno">Turno</label><select id="turno" name="turno"><% Object.entries(U.TURNOS).forEach(([v, n]) => { %><option value="<%= v %>" <%= j.turno === v ? 'selected' : '' %>><%= n %></option><% }) %></select></div>
+      <div class="field"><label for="hora_inicio">Horário inicial</label><input type="time" id="hora_inicio" name="hora_inicio" value="<%= j.hora_inicio %>"></div>
+      <div class="field"><label for="duracao">Duração (min)</label><input type="number" id="duracao" name="duracao" value="<%= j.duracao_min %>"></div>
+      <div class="field"><label for="intervalo">Intervalo (min)</label><input type="number" id="intervalo" name="intervalo" value="<%= j.intervalo_min %>"></div>
+      <div class="field"><label for="qtd_turmas">Turmas</label><input type="number" id="qtd_turmas" name="qtd_turmas" value="<%= j.qtd_turmas %>"></div>
+      <div class="field"><label for="capacidade">Capacidade</label><input type="number" id="capacidade" name="capacidade" value="<%= j.capacidade %>"></div>
+    </div>
+    <button class="btn btn-sm">Salvar alterações</button>
+  </form>
+</details>
+<% } %>
+<% if (!todos.length) { %>
+<details class="acao"><summary>Excluir janela</summary>
+  <p class="small muted">Somente janelas sem nenhum histórico de agendamento podem ser excluídas. Para indisponibilidades temporárias, prefira o bloqueio.</p>
+  <form method="post" action="/rh/janelas/<%= j.id %>/excluir" data-confirm="Excluir definitivamente esta janela?"><%- include('../partials/csrf') %><button class="btn btn-sm btn-perigo">Excluir</button></form>
+</details>
+<% } %>
+<div class="card mt">
+  <h2>Histórico da janela</h2>
+  <ul class="timeline">
+    <% historico.forEach(h => { const det = h.detalhes ? JSON.parse(h.detalhes) : {}; %><li><strong><%= ACOES[h.acao] || h.acao %></strong> · <%= U.dataBr(h.em) %> · <%= h.usuario_nome || 'Sistema' %><% if (det.motivo) { %><br><span class="muted small">Motivo: <%= det.motivo %></span><% } %></li><% }) %>
+    <% if (!historico.length) { %><li class="muted">Sem registros.</li><% } %>
+  </ul>
+</div>
+<%- include('../partials/rodape') %>

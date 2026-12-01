@@ -1,0 +1,10 @@
+<%- include('../partials/auth-abre') %>
+<h1>Definir nova senha</h1>
+<%- include('../partials/erros') %>
+<form method="post" action="/redefinir-senha/<%= token %>" novalidate>
+  <%- include('../partials/csrf') %>
+  <div class="field"><label for="nova">Nova senha <span class="hint">(mín. 8 caracteres, com letras e números)</span></label><input type="password" id="nova" name="nova" autocomplete="new-password" required></div>
+  <div class="field"><label for="confirmacao">Confirmação</label><input type="password" id="confirmacao" name="confirmacao" autocomplete="new-password" required></div>
+  <button class="btn btn-block">Salvar</button>
+</form>
+<%- include('../partials/auth-fecha') %>

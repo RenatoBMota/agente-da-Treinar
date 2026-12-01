@@ -1,0 +1,34 @@
+<%- include('../partials/topo') %>
+<div class="page-head">
+  <div><h1>Disponibilidade</h1><p class="muted mt0">Janelas de treinamento cadastradas pelo RH.</p></div>
+  <div class="actions"><a class="btn" href="/rh/disponibilidade/nova">+ Nova disponibilidade</a></div>
+</div>
+<div class="card">
+  <form method="get" class="filters mb">
+    <div class="field"><label for="de">De</label><input type="date" id="de" name="de" value="<%= de %>"></div>
+    <div class="field"><label for="ate">Até</label><input type="date" id="ate" name="ate" value="<%= ate %>"></div>
+    <div class="field"><label for="situacao">Situação</label><select id="situacao" name="situacao"><option value="">Todas</option>
+      <% [['disponivel','Disponível'],['agendado','Agendado'],['bloqueado','Bloqueado'],['encerrado','Encerrado']].forEach(([v,n]) => { %><option value="<%= v %>" <%= situacao === v ? 'selected' : '' %>><%= n %></option><% }) %></select></div>
+    <button class="btn btn-sec">Filtrar</button>
+  </form>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Data</th><th>Turno</th><th>Horário</th><th>Turmas</th><th>Capacidade</th><th>Situação</th><th></th></tr></thead>
+    <tbody>
+      <% if (!lista.length) { %><tr><td colspan="7" class="empty">Nenhuma janela no período.</td></tr><% } %>
+      <% lista.forEach(j => { %>
+        <tr>
+          <td class="nowrap"><strong><%= U.dataBr(j.data) %></strong><br><span class="muted small"><%= U.diaSemana(j.data) %></span></td>
+          <td><%= U.TURNOS[j.turno] %></td>
+          <td class="nowrap"><%= U.hBr(j.hora_inicio) %>–<%= U.hBr(j.hora_fim) %></td>
+          <td><%= j.qtd_turmas %> × <%= j.duracao_min %>min<% if (j.intervalo_min) { %><br><span class="muted small">intervalo <%= j.intervalo_min %>min</span><% } %></td>
+          <td><%= j.capacidade %>/turma</td>
+          <td><span class="badge s-<%= j.situacao %>"><%= { disponivel: 'Disponível', agendado: 'Agendado', bloqueado: 'Bloqueado', encerrado: 'Encerrado' }[j.situacao] %></span>
+            <% if (j.ag_id) { %><br><a class="small" href="/rh/agendamentos/<%= j.ag_id %>"><%= j.protocolo %></a> <span class="small muted"><%= j.razao_social %></span><% } %>
+            <% if (j.status === 'bloqueado') { %><br><span class="small muted"><%= j.motivo_bloqueio %></span><% } %></td>
+          <td class="acoes"><a class="btn btn-sm btn-sec" href="/rh/janelas/<%= j.id %>">Gerenciar</a></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table></div>
+</div>
+<%- include('../partials/rodape') %>

@@ -1,0 +1,7 @@
+<%- include('../partials/topo') %>
+<p class="muted small mt0"><a href="/rh/configuracoes/emails">← E-mails</a></p>
+<h1><%= e.assunto %></h1>
+<p class="muted">Para <strong><%= e.para %></strong> · <%= U.dataBr(e.criado_em) %> · <span class="badge s-<%= e.status %>"><%= e.status %></span>
+<% if (e.anexo_nome) { %> · <a href="/rh/configuracoes/emails/<%= e.id %>/anexo" target="_blank" rel="noopener">Anexo: <%= e.anexo_nome %></a><% } %></p>
+<iframe class="email" sandbox src="/rh/configuracoes/emails/<%= e.id %>/corpo" title="Conteúdo do e-mail"></iframe>
+<%- include('../partials/rodape') %>

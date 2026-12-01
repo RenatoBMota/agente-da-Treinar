@@ -1,0 +1,12 @@
+<%- include('../partials/topo') %>
+<h1>Configurações</h1>
+<%- include('partials-config-nav') %>
+<% if (!smtp) { %><div class="alert alert-aviso">SMTP não configurado: os e-mails abaixo foram <strong>registrados (simulados)</strong>, não enviados. Defina <code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_USER</code>, <code>SMTP_PASS</code> e <code>SMTP_FROM</code> para envio real.</div><% } %>
+<div class="card">
+  <h2>Últimas 200 mensagens</h2>
+  <div class="table-wrap"><table><thead><tr><th>Data</th><th>Para</th><th>Assunto</th><th>Anexo</th><th>Status</th></tr></thead><tbody>
+    <% if (!lista.length) { %><tr><td colspan="5" class="empty">Nenhum e-mail.</td></tr><% } %>
+    <% lista.forEach(e => { %><tr><td class="nowrap"><%= U.dataBr(e.criado_em) %></td><td><%= e.para %></td><td><a href="/rh/configuracoes/emails/<%= e.id %>"><%= e.assunto %></a></td><td><%= e.anexo_nome ? 'PDF' : '' %></td><td><span class="badge s-<%= e.status %>"><%= e.status %></span><% if (e.erro) { %><br><span class="small muted"><%= e.erro %></span><% } %></td></tr><% }) %>
+  </tbody></table></div>
+</div>
+<%- include('../partials/rodape') %>

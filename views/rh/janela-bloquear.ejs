@@ -1,0 +1,29 @@
+<%- include('../partials/topo') %>
+<p class="muted small mt0"><a href="/rh/janelas/<%= j.id %>">← Janela</a></p>
+<h1>Bloquear janela</h1>
+<% if (erro) { %><div class="alert alert-erro" role="alert"><%= erro %></div><% } %>
+<div class="card">
+  <dl class="info">
+    <dt>Data</dt><dd><%= U.dataBr(j.data) %> (<%= U.diaSemana(j.data) %>)</dd>
+    <dt>Horário</dt><dd><%= U.hBr(j.hora_inicio) %>–<%= U.hBr(j.hora_fim) %> · <%= j.qtd_turmas %> turma(s)</dd>
+    <dt>Status atual</dt><dd><%= j.situacao === 'agendado' ? 'Agendado' : 'Disponível' %></dd>
+    <dt>Agendamento</dt><dd><%= j.ag_id ? `${j.protocolo} – ${j.razao_social} (comprador: ${j.comprador_nome})` : 'Não há' %></dd>
+  </dl>
+</div>
+<% if (j.ag_id) { %>
+  <div class="alert alert-aviso"><strong>Atenção: esta janela já possui agendamento.</strong> O bloqueio não pode ser feito silenciosamente. Para bloquear, a reserva <%= j.protocolo %> será cancelada pela empresa; o comprador e o fornecedor serão notificados por e-mail. Se preferir manter a reserva, cancele esta operação ou reagende o treinamento antes.</div>
+<% } %>
+<form method="post" action="/rh/janelas/<%= j.id %>/bloquear" class="card">
+  <%- include('../partials/csrf') %>
+  <div class="field"><label class="req" for="motivo_tipo">Motivo do bloqueio</label>
+    <select id="motivo_tipo" name="motivo_tipo" required><option value="">Selecione…</option><% motivos.forEach(m => { %><option><%= m %></option><% }) %></select></div>
+  <div class="field"><label for="motivo_texto">Detalhes <span class="hint">(obrigatório para "Outros imprevistos")</span></label><input type="text" id="motivo_texto" name="motivo_texto"></div>
+  <% if (j.ag_id) { %>
+    <div class="field"><label>O que fazer com a reserva?</label>
+      <label class="check"><input type="radio" name="acao_reserva" value="manter" checked> Não bloquear (manter a reserva)</label>
+      <label class="check"><input type="radio" name="acao_reserva" value="cancelar"> Cancelar a reserva e bloquear a janela</label></div>
+    <div class="field" id="box-justificativa"><label class="req" for="justificativa">Justificativa do cancelamento</label><textarea id="justificativa" name="justificativa"></textarea></div>
+  <% } %>
+  <div style="display:flex;gap:8px;justify-content:flex-end"><a class="btn btn-sec" href="/rh/janelas/<%= j.id %>">Voltar</a><button class="btn btn-perigo">Confirmar bloqueio</button></div>
+</form>
+<%- include('../partials/rodape') %>

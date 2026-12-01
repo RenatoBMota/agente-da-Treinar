@@ -1,0 +1,17 @@
+<%- include('../partials/auth-abre') %>
+<span class="brand-mark">TH</span>
+<h1>Acesse sua conta</h1>
+<p class="muted">Use seu e-mail corporativo.</p>
+<% if (typeof erro !== 'undefined' && erro) { %><div class="alert alert-erro" role="alert"><%= erro %></div><% } %>
+<form method="post" action="/login" novalidate>
+  <%- include('../partials/csrf') %>
+  <div class="field"><label for="email">E-mail corporativo</label><input type="email" id="email" name="email" value="<%= email %>" autocomplete="username" required autofocus></div>
+  <div class="field"><label for="senha">Senha</label><input type="password" id="senha" name="senha" autocomplete="current-password" required></div>
+  <button class="btn btn-block">ENTRAR</button>
+</form>
+<div class="auth-links">
+  <a href="/esqueci-senha">ESQUECEU SUA SENHA?</a>
+  <a href="/cadastro">CADASTRE-SE AQUI</a>
+</div>
+<p class="small muted mt"><a href="/status-solicitacao">Consultar status da minha solicitação de acesso</a></p>
+<%- include('../partials/auth-fecha') %>

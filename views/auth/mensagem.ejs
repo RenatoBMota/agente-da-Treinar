@@ -1,0 +1,4 @@
+<%- include('../partials/auth-abre') %>
+<div class="alert <%= icone === 'ok' ? 'alert-sucesso' : 'alert-erro' %>" role="status"><strong><%= titulo %></strong><br><%= mensagem %></div>
+<% if (typeof link !== 'undefined' && link) { %><a class="btn btn-block" href="<%= link.href %>"><%= link.texto %></a><% } else { %><a class="btn btn-sec btn-block" href="/login">Voltar ao login</a><% } %>
+<%- include('../partials/auth-fecha') %>

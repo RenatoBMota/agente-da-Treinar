@@ -1,0 +1,20 @@
+<%- include('../partials/topo') %>
+<div class="page-head">
+  <div><h1>Olá, <%= user.nome.split(' ')[0] %>!</h1><p class="muted mt0">Acompanhe seus treinamentos e agende novos com fornecedores.</p></div>
+  <div class="actions"><a class="btn" href="/app/agendar?novo=1">+ NOVO AGENDAMENTO</a><a class="btn btn-sec" href="/app/calendario">Ver calendário</a></div>
+</div>
+<div class="grid grid-4 mb">
+  <a class="kpi" href="/app/agendamentos?filtro=proximos"><div class="v"><%= proximos.length %></div><div class="l">Próximos treinamentos</div></a>
+  <a class="kpi" href="/app/agendamentos?filtro=realizados"><div class="v"><%= contagem.realizado || 0 %></div><div class="l">Realizados</div></a>
+  <a class="kpi" href="/app/agendamentos?filtro=cancelados"><div class="v"><%= (contagem.cancelado_fornecedor || 0) + (contagem.cancelado_empresa || 0) %></div><div class="l">Cancelados</div></a>
+  <a class="kpi" href="/app/agendamentos"><div class="v"><%= total %></div><div class="l">Total de agendamentos</div></a>
+</div>
+<div class="card">
+  <div class="card-title"><h2>Próximos treinamentos</h2><a href="/app/agendamentos?filtro=proximos" class="small">Ver todos</a></div>
+  <%- include('../partials/tabela-agendamentos', { lista: proximos, base: '/app/agendamentos', mostrarComprador: false }) %>
+</div>
+<div class="card">
+  <div class="card-title"><h2>Histórico recente</h2><a href="/app/agendamentos" class="small">Ver histórico completo</a></div>
+  <%- include('../partials/tabela-agendamentos', { lista: historico, base: '/app/agendamentos', mostrarComprador: false }) %>
+</div>
+<%- include('../partials/rodape') %>

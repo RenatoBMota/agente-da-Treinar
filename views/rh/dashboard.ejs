@@ -1,0 +1,49 @@
+<%- include('../partials/topo') %>
+<div class="page-head">
+  <div><h1>Dashboard</h1><p class="muted mt0">Visão consolidada dos treinamentos de fornecedores.</p></div>
+  <div class="actions"><a class="btn" href="/rh/disponibilidade/nova">+ Nova disponibilidade</a><a class="btn btn-sec" href="/rh/relatorios">Relatórios</a></div>
+</div>
+<% if (k.pendentesAnalise.length) { %><div class="alert alert-aviso"><strong><%= k.pendentesAnalise.length %> cancelamento(s) fora do prazo</strong> aguardando análise de penalidade. <a href="/rh/agendamentos?analise=1">Analisar</a></div><% } %>
+<% if (k.pendentesRealizacao) { %><div class="alert alert-info"><strong><%= k.pendentesRealizacao %> treinamento(s)</strong> já ocorridos sem registro de realização. <a href="/rh/realizacao">Registrar</a></div><% } %>
+<div class="grid grid-4 mb">
+  <a class="kpi" href="/rh/agendamentos?de=<%= U.isoDate() %>"><div class="v"><%= k.agendados %></div><div class="l">Treinamentos agendados (futuros)</div></a>
+  <a class="kpi" href="/rh/agendamentos?status=realizado"><div class="v"><%= k.realizados %></div><div class="l">Treinamentos realizados</div></a>
+  <a class="kpi" href="/rh/agendamentos?status=cancelado_fornecedor"><div class="v"><%= k.cancelamentos %></div><div class="l">Cancelamentos</div></a>
+  <div class="kpi"><div class="v"><%= k.ocupacaoMes.taxa %>%</div><div class="l">Taxa de ocupação no mês (<%= k.ocupacaoMes.ocupadas %>/<%= k.ocupacaoMes.total %>)</div><div class="progress"><span style="width:<%= k.ocupacaoMes.taxa %>%"></span></div></div>
+  <a class="kpi" href="/rh/fornecedores"><div class="v"><%= k.fornecedoresAtivos %></div><div class="l">Fornecedores ativos (12 meses)</div></a>
+  <a class="kpi <%= k.fornecedoresPenalizados ? 'alerta' : '' %>" href="/rh/penalidades?situacao=ativa"><div class="v"><%= k.fornecedoresPenalizados %></div><div class="l">Fornecedores penalizados</div></a>
+  <a class="kpi <%= k.solicitacoesPendentes ? 'alerta' : '' %>" href="/rh/solicitacoes"><div class="v"><%= k.solicitacoesPendentes %></div><div class="l">Solicitações de acesso pendentes</div></a>
+  <a class="kpi" href="/rh/disponibilidade?situacao=disponivel"><div class="v"><%= k.janelasDisponiveis %> <span class="small muted">/ <%= k.janelasBloqueadas %> bloq.</span></div><div class="l">Janelas disponíveis / bloqueadas</div></a>
+</div>
+<div class="grid grid-2">
+  <div class="card">
+    <h2>Treinamentos por mês</h2>
+    <% const max = Math.max(1, ...k.meses.map(m => m.ativos + m.cancelados)); %>
+    <div class="colunas" role="img" aria-label="Treinamentos por mês">
+      <% k.meses.forEach(m => { const outros = m.ativos - m.realizados; %>
+        <div class="col">
+          <strong style="color:var(--texto)"><%= m.ativos %></strong>
+          <div class="pilha" style="height:<%= Math.round(((m.ativos + m.cancelados) / max) * 130) %>px">
+            <span class="c-realizados" style="flex:<%= m.realizados %>" title="Realizados: <%= m.realizados %>"></span>
+            <span class="c-ativos" style="flex:<%= outros %>" title="Agendados: <%= outros %>"></span>
+            <span class="c-cancelados" style="flex:<%= m.cancelados %>" title="Cancelados: <%= m.cancelados %>"></span>
+          </div>
+          <span><%= m.rotulo %></span>
+        </div>
+      <% }) %>
+    </div>
+    <div class="legenda"><span><i class="c-realizados"></i>Realizados</span><span><i class="c-ativos"></i>Agendados</span><span><i class="c-cancelados"></i>Cancelados</span></div>
+  </div>
+  <div class="card">
+    <h2>Categorias mais treinadas</h2>
+    <% if (!k.categorias.length) { %><p class="muted">Sem dados ainda.</p><% } %>
+    <% const maxc = Math.max(1, ...k.categorias.map(c => c.qtd)); k.categorias.forEach(c => { %>
+      <div class="bar-row"><span><%= c.nome %></span><div class="bar"><span style="width:<%= Math.round(c.qtd / maxc * 100) %>%"></span></div><strong><%= c.qtd %></strong></div>
+    <% }) %>
+  </div>
+</div>
+<div class="card">
+  <div class="card-title"><h2>Próximos treinamentos</h2><a class="small" href="/rh/agendamentos?de=<%= U.isoDate() %>">Ver todos</a></div>
+  <%- include('../partials/tabela-agendamentos', { lista: k.proximos, base: '/rh/agendamentos', mostrarComprador: true }) %>
+</div>
+<%- include('../partials/rodape') %>

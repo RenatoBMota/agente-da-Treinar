@@ -1,0 +1,58 @@
+<%- include('../partials/topo') %>
+<% const rh = user.perfil === 'rh'; const L = locals; %>
+<div class="page-head">
+  <div><p class="muted small mt0"><a href="<%= base %>">← Fornecedores</a></p><h1><%= f.razao_social %></h1><p class="muted mt0">CNPJ <%= U.formatCnpj(f.cnpj) %></p></div>
+  <div class="actions"><a class="btn btn-sec" href="<%= base %>/<%= f.id %>/editar">Editar</a></div>
+</div>
+<% if (penalidade) { %><div class="alert alert-erro"><strong>Fornecedor penalizado</strong> até <%= U.dataBr(penalidade.fim) %> (<%= penalidade.motivo %>). Novos agendamentos estão bloqueados para este CNPJ.</div><% } %>
+<div class="grid grid-2">
+  <div class="card">
+    <h2>Cadastro</h2>
+    <dl class="info">
+      <dt>Nome fantasia</dt><dd><%= f.nome_fantasia || '-' %></dd>
+      <dt>Marca representada</dt><dd><%= f.marca || '-' %></dd>
+      <dt>Representante</dt><dd><%= f.representante %></dd>
+      <dt>Treinador</dt><dd><%= f.treinador || '-' %></dd>
+      <dt>Telefone</dt><dd><%= f.telefone %></dd>
+      <dt>E-mail</dt><dd><%= f.email %></dd>
+      <dt>Cadastrado em</dt><dd><%= U.dataBr(f.criado_em) %></dd>
+    </dl>
+  </div>
+  <div class="card">
+    <h2>Histórico de alterações</h2>
+    <% if (!historico.length) { %><p class="muted">Nenhuma alteração registrada.</p><% } %>
+    <ul class="timeline">
+      <% historico.forEach(h => { %>
+        <li><strong><%= U.dataBr(h.em) %></strong> · <%= h.usuario_nome || '-' %><br>
+          <span class="small"><% Object.keys(h.depois).forEach(k => { %><%= k %>: <span class="muted"><%= k === 'cnpj' ? U.formatCnpj(h.antes[k]) : (h.antes[k] || '∅') %></span> → <%= k === 'cnpj' ? U.formatCnpj(h.depois[k]) : (h.depois[k] || '∅') %><br><% }) %></span></li>
+      <% }) %>
+    </ul>
+  </div>
+</div>
+<% if (rh) { %>
+<div class="card">
+  <div class="card-title"><h2>Penalidades</h2></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Ocorrência</th><th>Motivo</th><th>Período</th><th>Situação</th></tr></thead>
+    <tbody>
+      <% if (!L.penalidadesLista.length) { %><tr><td colspan="4" class="empty">Nenhuma penalidade.</td></tr><% } %>
+      <% L.penalidadesLista.forEach(p => { %><tr><td><%= U.dataBr(p.criado_em) %></td><td><%= p.motivo %><% if (p.justificativa_remocao) { %><br><span class="muted small">Removida: <%= p.justificativa_remocao %></span><% } %></td><td class="nowrap"><%= U.dataBr(p.inicio) %> a <%= U.dataBr(p.fim) %></td><td><span class="badge s-<%= p.status %>"><%= p.status %></span></td></tr><% }) %>
+    </tbody>
+  </table></div>
+  <details class="acao mt"><summary>Aplicar penalidade manual</summary>
+    <form method="post" action="/rh/fornecedores/<%= f.id %>/penalidade" data-confirm="Aplicar penalidade a este CNPJ?">
+      <%- include('../partials/csrf') %>
+      <div class="grid grid-2">
+        <div class="field"><label class="req" for="motivo">Motivo</label><input type="text" id="motivo" name="motivo" required placeholder="Ex.: não comparecimento"></div>
+        <div class="field"><label class="req" for="meses">Período (meses)</label><input type="number" id="meses" name="meses" min="1" max="24" value="<%= L.mesesPenalidade %>"></div>
+      </div>
+      <button class="btn btn-sm btn-perigo">Aplicar penalidade</button>
+    </form>
+  </details>
+</div>
+<% } %>
+<div class="card">
+  <h2><%= rh ? 'Treinamentos do fornecedor' : 'Meus treinamentos com este fornecedor' %></h2>
+  <%- include('../partials/tabela-agendamentos', { lista: agendamentos, base: rh ? '/rh/agendamentos' : '/app/agendamentos', mostrarComprador: rh }) %>
+</div>
+<%- include('../partials/rodape') %>

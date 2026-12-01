@@ -1,0 +1,39 @@
+<%- include('../partials/topo') %>
+<p class="muted small mt0"><a href="/rh/disponibilidade">← Disponibilidade</a></p>
+<h1>Nova disponibilidade</h1>
+<p class="muted">Cadastre uma data única ou gere janelas recorrentes. Você verá uma prévia antes de confirmar.</p>
+<%- include('../partials/erros') %>
+<form method="post" action="/rh/disponibilidade/previa" class="card" id="form-disponibilidade" novalidate>
+  <%- include('../partials/csrf') %>
+  <div class="field"><label>Tipo de cadastro</label>
+    <div class="checks">
+      <label class="check"><input type="radio" name="modo" value="unica" <%= p.modo !== 'recorrente' ? 'checked' : '' %>> Data única</label>
+      <label class="check"><input type="radio" name="modo" value="recorrente" <%= p.modo === 'recorrente' ? 'checked' : '' %>> Recorrente (em lote)</label>
+    </div></div>
+  <div data-modo="unica" class="grid grid-3">
+    <div class="field"><label class="req" for="data">Data</label><input type="date" id="data" name="data" value="<%= p.data || '' %>" min="<%= U.isoDate() %>"></div>
+  </div>
+  <div data-modo="recorrente">
+    <div class="grid grid-3">
+      <div class="field"><label class="req" for="data_inicio">Data inicial</label><input type="date" id="data_inicio" name="data_inicio" value="<%= p.data_inicio || '' %>" min="<%= U.isoDate() %>"></div>
+      <div class="field"><label class="req" for="data_fim">Data final</label><input type="date" id="data_fim" name="data_fim" value="<%= p.data_fim || '' %>" min="<%= U.isoDate() %>"></div>
+    </div>
+    <div class="field"><label class="req">Dias da semana</label>
+      <div class="checks"><% U.DIAS_SEMANA.forEach((n, i) => { %><label class="check"><input type="checkbox" name="dias" value="<%= i %>" <%= (p.dias || []).map(Number).includes(i) ? 'checked' : '' %>> <%= n %></label><% }) %></div></div>
+    <label class="check mb"><input type="checkbox" name="pular_feriados" value="1" <%= p.pular_feriados !== false ? 'checked' : '' %>> Não gerar janelas em feriados cadastrados</label>
+    <input type="hidden" name="pular_feriados" value="0">
+  </div>
+  <h2 class="mt">Turmas</h2>
+  <div class="grid grid-3">
+    <div class="field"><label class="req" for="turno">Turno</label><select id="turno" name="turno"><% Object.entries(U.TURNOS).forEach(([v, n]) => { %><option value="<%= v %>" <%= p.turno === v ? 'selected' : '' %>><%= n %></option><% }) %></select></div>
+    <div class="field"><label class="req" for="hora_inicio">Horário inicial</label><input type="time" id="hora_inicio" name="hora_inicio" value="<%= p.hora_inicio %>"></div>
+    <div class="field"><label class="req" for="duracao">Duração de cada turma (min)</label><input type="number" id="duracao" name="duracao" min="10" max="600" value="<%= p.duracao %>"></div>
+    <div class="field"><label for="intervalo">Intervalo entre turmas (min)</label><input type="number" id="intervalo" name="intervalo" min="0" max="240" value="<%= p.intervalo %>"></div>
+    <div class="field"><label class="req" for="qtd_turmas">Quantidade de turmas</label><input type="number" id="qtd_turmas" name="qtd_turmas" min="1" max="10" value="<%= p.qtd_turmas %>"></div>
+    <div class="field"><label class="req" for="capacidade">Capacidade por turma</label><input type="number" id="capacidade" name="capacidade" min="1" max="500" value="<%= p.capacidade %>"></div>
+  </div>
+  <p class="alert alert-info small" id="previa-turmas" aria-live="polite"></p>
+  <div class="field"><label for="status">Status inicial</label><select id="status" name="status"><option value="disponivel">Disponível</option><option value="bloqueado" <%= p.status === 'bloqueado' ? 'selected' : '' %>>Bloqueado</option></select></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end"><a class="btn btn-sec" href="/rh/disponibilidade">Cancelar</a><button class="btn">Ver prévia</button></div>
+</form>
+<%- include('../partials/rodape') %>

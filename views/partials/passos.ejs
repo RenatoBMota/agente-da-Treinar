@@ -1,0 +1,5 @@
+<ol class="steps" aria-label="Etapas">
+  <% ['Fornecedor', 'Data e horário', 'Dados do treinamento', 'Confirmação'].forEach((n, i) => { %>
+    <li class="<%= i + 1 === etapa ? 'on' : i + 1 < etapa ? 'ok' : '' %>"><%= n %></li>
+  <% }) %>
+</ol>

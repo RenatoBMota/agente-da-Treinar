@@ -1,0 +1,23 @@
+<%- include('../partials/topo') %>
+<div class="page-head">
+  <div><h1>Calendário administrativo</h1><p class="muted mt0">Clique em um dia para ver detalhes ou em uma janela para gerenciá-la.</p></div>
+  <div class="actions"><a class="btn" href="/rh/disponibilidade/nova<%= dia ? '?data=' + dia : '' %>">+ Nova disponibilidade</a></div>
+</div>
+<div class="card"><%- include('../partials/calendario', { cal, base: '/rh/calendario', dia, modo: 'rh' }) %></div>
+<% if (infoDia) { %>
+<div class="card">
+  <div class="card-title"><h2><%= U.dataBr(dia) %> · <%= U.diaSemana(dia) %><% if (infoDia.feriado) { %> <span class="badge s-feriado">Feriado: <%= infoDia.feriado %></span><% } %></h2>
+    <a class="btn btn-sm btn-sec" href="/rh/disponibilidade/nova?data=<%= dia %>">+ Janela neste dia</a></div>
+  <% if (!infoDia.janelas.length) { %><p class="muted">Nenhuma janela cadastrada.</p><% } %>
+  <% infoDia.janelas.forEach(j => { %>
+    <div class="janela-opcao">
+      <div><%- include('../partials/janela-resumo', { j }) %>
+        <div class="small mt0"><span class="badge s-<%= j.situacao %>"><%= { disponivel: 'Disponível', agendado: 'Agendado', bloqueado: 'Bloqueado', encerrado: 'Encerrado' }[j.situacao] %></span>
+          <% if (j.ag_id) { %> <a href="/rh/agendamentos/<%= j.ag_id %>"><%= j.protocolo %></a> · <%= j.razao_social %> · <%= j.tema %><% } %>
+          <% if (j.status === 'bloqueado') { %> <span class="muted">Motivo: <%= j.motivo_bloqueio %></span><% } %></div></div>
+      <a class="btn btn-sm btn-sec" href="/rh/janelas/<%= j.id %>">Gerenciar</a>
+    </div>
+  <% }) %>
+</div>
+<% } %>
+<%- include('../partials/rodape') %>

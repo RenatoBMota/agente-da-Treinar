@@ -1,0 +1,5 @@
+<div class="filters mb">
+  <% [['/rh/configuracoes','Parâmetros'],['/rh/configuracoes/informativo','Informativo do comprovante'],['/rh/configuracoes/feriados','Feriados'],['/rh/configuracoes/emails','E-mails enviados']].forEach(([h, n]) => { %>
+    <a class="btn btn-sm <%= path === h ? '' : 'btn-sec' %>" href="<%= h %>"><%= n %></a>
+  <% }) %>
+</div>

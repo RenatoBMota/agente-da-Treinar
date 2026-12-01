@@ -1,0 +1,52 @@
+<%- include('../partials/topo') %>
+<h1>Configurações</h1>
+<%- include('partials-config-nav') %>
+<%- include('../partials/erros') %>
+<form method="post" action="/rh/configuracoes" novalidate>
+  <%- include('../partials/csrf') %>
+  <div class="grid grid-2">
+    <div class="card">
+      <h2>Geral e acesso</h2>
+      <div class="field"><label for="empresa_nome">Nome da empresa (comprovante e e-mails)</label><input type="text" id="empresa_nome" name="empresa_nome" value="<%= c.empresa_nome %>"></div>
+      <div class="field"><label for="senha_temp_modo">Senha temporária de primeiro acesso</label>
+        <select id="senha_temp_modo" name="senha_temp_modo"><option value="padrao" <%= c.senha_temp_modo === 'padrao' ? 'selected' : '' %>>Senha padrão única (definida abaixo)</option><option value="individual" <%= c.senha_temp_modo === 'individual' ? 'selected' : '' %>>Senha individual aleatória enviada por e-mail (recomendado)</option></select></div>
+      <div class="field"><label for="senha_temp_padrao">Senha temporária padrão</label><input type="text" id="senha_temp_padrao" name="senha_temp_padrao" value="<%= c.senha_temp_padrao %>" autocomplete="off">
+        <span class="hint">Usada no modo "padrão". É armazenada criptografada para cada usuário e a troca é obrigatória no primeiro login.</span></div>
+      <label class="check mb"><input type="checkbox" name="matricula_obrigatoria" value="1" <%= c.matricula_obrigatoria === '1' ? 'checked' : '' %>> Matrícula obrigatória no cadastro</label>
+      <div class="field"><label for="reset_validade_min">Validade do link de recuperação de senha (minutos)</label><input type="number" id="reset_validade_min" name="reset_validade_min" value="<%= c.reset_validade_min %>"></div>
+    </div>
+    <div class="card">
+      <h2>Cancelamento e penalidades</h2>
+      <div class="field"><label for="cancel_antecedencia_horas">Antecedência mínima para cancelar/reagendar sem penalidade (horas)</label><input type="number" id="cancel_antecedencia_horas" name="cancel_antecedencia_horas" value="<%= c.cancel_antecedencia_horas %>"></div>
+      <div class="field"><label for="penalidade_meses">Duração da penalidade (meses)</label><input type="number" id="penalidade_meses" name="penalidade_meses" value="<%= c.penalidade_meses %>"></div>
+      <div class="field"><label for="penalidade_fora_prazo">Cancelamento fora do prazo (antes do dia do evento)</label>
+        <select id="penalidade_fora_prazo" name="penalidade_fora_prazo"><option value="manual" <%= c.penalidade_fora_prazo === 'manual' ? 'selected' : '' %>>RH analisa e decide (penalidade manual)</option><option value="automatica" <%= c.penalidade_fora_prazo === 'automatica' ? 'selected' : '' %>>Aplicar penalidade automaticamente</option></select>
+        <span class="hint">Cancelamentos no dia do treinamento sempre geram penalidade automática.</span></div>
+    </div>
+    <div class="card">
+      <h2>Padrões de disponibilidade</h2>
+      <div class="grid grid-2">
+        <div class="field"><label for="padrao_turno">Turno</label><select id="padrao_turno" name="padrao_turno"><% Object.entries(U.TURNOS).forEach(([v, n]) => { %><option value="<%= v %>" <%= c.padrao_turno === v ? 'selected' : '' %>><%= n %></option><% }) %></select></div>
+        <div class="field"><label for="padrao_hora_inicio">Horário inicial</label><input type="time" id="padrao_hora_inicio" name="padrao_hora_inicio" value="<%= c.padrao_hora_inicio %>"></div>
+        <div class="field"><label for="padrao_duracao">Duração (min)</label><input type="number" id="padrao_duracao" name="padrao_duracao" value="<%= c.padrao_duracao %>"></div>
+        <div class="field"><label for="padrao_intervalo">Intervalo (min)</label><input type="number" id="padrao_intervalo" name="padrao_intervalo" value="<%= c.padrao_intervalo %>"></div>
+        <div class="field"><label for="padrao_qtd_turmas">Turmas</label><input type="number" id="padrao_qtd_turmas" name="padrao_qtd_turmas" value="<%= c.padrao_qtd_turmas %>"></div>
+        <div class="field"><label for="padrao_capacidade">Capacidade por turma</label><input type="number" id="padrao_capacidade" name="padrao_capacidade" value="<%= c.padrao_capacidade %>"></div>
+      </div>
+      <div class="field"><label for="categorias">Categorias de treinamento <span class="hint">(uma por linha)</span></label><textarea id="categorias" name="categorias" rows="8"><%= c.categorias %></textarea></div>
+    </div>
+    <div class="card">
+      <h2>Notificações</h2>
+      <% if (!smtp) { %><div class="alert alert-aviso small">Servidor de e-mail (SMTP) não configurado: as mensagens ficam registradas em "E-mails enviados" sem envio real. Configure as variáveis SMTP_* no servidor.</div><% } %>
+      <div class="field"><label for="lembretes">Lembretes antes do treinamento</label><input type="text" id="lembretes" name="lembretes" value="<%= c.lembretes %>"><span class="hint">Formato: 7d,3d,48h,24h (d = dias, h = horas). Deixe vazio para desativar.</span></div>
+      <div class="field"><label>Destinatários dos lembretes</label><div class="checks">
+        <label class="check"><input type="checkbox" name="lembretes_comprador" value="1" <%= c.lembretes_comprador === '1' ? 'checked' : '' %>> Comprador</label>
+        <label class="check"><input type="checkbox" name="lembretes_fornecedor" value="1" <%= c.lembretes_fornecedor === '1' ? 'checked' : '' %>> Fornecedor</label>
+        <label class="check"><input type="checkbox" name="lembretes_rh" value="1" <%= c.lembretes_rh === '1' ? 'checked' : '' %>> RH</label></div></div>
+      <div class="field"><label for="rh_email_notificacoes">E-mails adicionais do RH para notificações</label><input type="text" id="rh_email_notificacoes" name="rh_email_notificacoes" value="<%= c.rh_email_notificacoes %>" placeholder="rh@empresa.com.br, treinamento@empresa.com.br"></div>
+      <label class="check"><input type="checkbox" name="comprovante_contato_comprador" value="1" <%= c.comprovante_contato_comprador === '1' ? 'checked' : '' %>> Exibir contato do comprador no comprovante</label>
+    </div>
+  </div>
+  <div style="display:flex;justify-content:flex-end"><button class="btn">Salvar configurações</button></div>
+</form>
+<%- include('../partials/rodape') %>

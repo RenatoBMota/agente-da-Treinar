@@ -1,0 +1,30 @@
+<%- include('../partials/topo') %>
+<% const rh = user.perfil === 'rh'; %>
+<div class="page-head">
+  <div><h1>Fornecedores</h1><p class="muted mt0">Cadastro único e compartilhado entre os compradores.</p></div>
+  <% if (!rh) { %><div class="actions"><a class="btn" href="/app/fornecedores/novo">+ Novo fornecedor</a></div><% } %>
+</div>
+<div class="card">
+  <form method="get" class="filters mb">
+    <div class="field grow"><label for="q">Pesquisar por razão social, nome fantasia, marca ou CNPJ</label><input type="search" id="q" name="q" value="<%= q %>"></div>
+    <button class="btn btn-sec">Pesquisar</button>
+  </form>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Razão social</th><th>CNPJ</th><th>Marca</th><th>Representante</th><th>Contato</th><% if (rh) { %><th>Agend.</th><% } %><th>Situação</th></tr></thead>
+    <tbody>
+    <% if (!lista.length) { %><tr><td colspan="7" class="empty">Nenhum fornecedor encontrado.</td></tr><% } %>
+    <% lista.forEach(f => { %>
+      <tr>
+        <td><a href="<%= base %>/<%= f.id %>"><strong><%= f.razao_social %></strong></a><% if (f.nome_fantasia) { %><br><span class="muted small"><%= f.nome_fantasia %></span><% } %></td>
+        <td class="nowrap"><%= U.formatCnpj(f.cnpj) %></td>
+        <td><%= f.marca || '-' %></td>
+        <td><%= f.representante %></td>
+        <td class="small"><%= f.telefone %><br><%= f.email %></td>
+        <% if (rh) { %><td><%= f.total %></td><% } %>
+        <td><% if (f.penalidade) { %><span class="badge s-cancelado_empresa" title="<%= f.penalidade.motivo %>">Penalizado até <%= U.dataBr(f.penalidade.fim) %></span><% } else { %><span class="badge s-ok">Liberado</span><% } %></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table></div>
+</div>
+<%- include('../partials/rodape') %>

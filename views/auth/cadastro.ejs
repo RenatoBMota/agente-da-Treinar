@@ -1,0 +1,21 @@
+<%- include('../partials/auth-abre') %>
+<h1>Solicitar acesso</h1>
+<p class="muted">Preencha seus dados. O acesso será liberado após aprovação do RH.</p>
+<%- include('../partials/erros') %>
+<form method="post" action="/cadastro" novalidate>
+  <%- include('../partials/csrf') %>
+  <div class="field"><label class="req" for="nome">Nome completo</label><input type="text" id="nome" name="nome" value="<%= d.nome || '' %>" required autocomplete="name"></div>
+  <div class="field"><label class="req" for="email">E-mail corporativo</label><input type="email" id="email" name="email" value="<%= d.email || '' %>" required autocomplete="email"></div>
+  <div class="grid grid-2">
+    <div class="field"><label class="req" for="setor">Setor</label><input type="text" id="setor" name="setor" value="<%= d.setor || '' %>" required></div>
+    <div class="field"><label class="req" for="cargo">Cargo</label><input type="text" id="cargo" name="cargo" value="<%= d.cargo || '' %>" required></div>
+  </div>
+  <div class="grid grid-2">
+    <div class="field"><label class="<%= matriculaObrigatoria ? 'req' : '' %>" for="matricula">Matrícula</label><input type="text" id="matricula" name="matricula" value="<%= d.matricula || '' %>"></div>
+    <div class="field"><label for="telefone">Telefone <span class="hint">(opcional)</span></label><input type="tel" id="telefone" name="telefone" value="<%= d.telefone || '' %>"></div>
+  </div>
+  <p class="small muted">A senha inicial é temporária: ela será informada na liberação do acesso e você deverá trocá-la no primeiro login.</p>
+  <button class="btn btn-block">ENVIAR SOLICITAÇÃO</button>
+</form>
+<div class="auth-links"><a href="/login">← Voltar ao login</a></div>
+<%- include('../partials/auth-fecha') %>

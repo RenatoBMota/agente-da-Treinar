@@ -1,0 +1,37 @@
+<%- include('../partials/topo') %>
+<div class="page-head"><div><p class="muted small mt0"><a href="/rh/usuarios">← Usuários</a></p><h1><%= u.nome %> <span class="badge s-<%= u.status === 'bloqueado' ? 'bloqueado-usr' : u.status %>"><%= u.status %></span></h1><p class="muted mt0"><%= u.email %></p></div></div>
+<div class="grid grid-2">
+  <div class="card">
+    <h2>Dados</h2>
+    <dl class="info">
+      <dt>Perfil</dt><dd><%= u.perfil === 'rh' ? 'RH – Administrador' : 'Comprador' %></dd>
+      <dt>Setor / cargo</dt><dd><%= u.setor %> / <%= u.cargo %></dd>
+      <dt>Matrícula</dt><dd><%= u.matricula || '-' %></dd>
+      <dt>Telefone</dt><dd><%= u.telefone || '-' %></dd>
+      <dt>Cadastro</dt><dd><%= U.dataBr(u.criado_em) %></dd>
+      <dt>Aprovação</dt><dd><%= u.aprovado_em ? `${U.dataBr(u.aprovado_em)}${u.aprovado_por_nome ? ' por ' + u.aprovado_por_nome : ''}` : '-' %></dd>
+      <dt>Último acesso</dt><dd><%= U.dataBr(u.ultimo_acesso) || '-' %></dd>
+      <dt>Primeiro acesso</dt><dd><%= u.senha_temporaria ? 'Pendente (senha temporária)' : 'Concluído' %></dd>
+      <% if (u.justificativa) { %><dt>Justificativa</dt><dd><%= u.justificativa %></dd><% } %>
+    </dl>
+  </div>
+  <div class="card">
+    <h2>Ações</h2>
+    <% if (u.id === user.id) { %><p class="muted">Este é o seu usuário.</p><% } else { %>
+      <% if (u.status === 'pendente' || u.status === 'recusado') { %><p><a class="btn btn-sm" href="/rh/solicitacoes?status=<%= u.status %>">Ir para solicitações</a></p><% } %>
+      <% if (u.status === 'aprovado') { %>
+        <details class="acao"><summary>Bloquear usuário</summary>
+          <form method="post" action="/rh/usuarios/<%= u.id %>/status" data-confirm="Bloquear o acesso deste usuário?"><%- include('../partials/csrf') %><input type="hidden" name="acao" value="bloquear">
+            <div class="field"><label for="justificativa">Justificativa</label><input type="text" id="justificativa" name="justificativa"></div><button class="btn btn-sm btn-perigo">Bloquear</button></form></details>
+        <details class="acao"><summary>Alterar perfil</summary>
+          <form method="post" action="/rh/usuarios/<%= u.id %>/status"><%- include('../partials/csrf') %><input type="hidden" name="acao" value="perfil">
+            <div class="field"><select name="perfil"><option value="comprador" <%= u.perfil === 'comprador' ? 'selected' : '' %>>Comprador</option><option value="rh" <%= u.perfil === 'rh' ? 'selected' : '' %>>RH – Administrador</option></select></div><button class="btn btn-sm">Salvar perfil</button></form></details>
+      <% } %>
+      <% if (u.status === 'bloqueado') { %><form method="post" action="/rh/usuarios/<%= u.id %>/status"><%- include('../partials/csrf') %><input type="hidden" name="acao" value="reativar"><button class="btn btn-sm">Reativar usuário</button></form><% } %>
+    <% } %>
+    <h3 class="mt">Histórico</h3>
+    <ul class="timeline"><% historico.forEach(h => { %><li><%= ACOES[h.acao] || h.acao %> · <%= U.dataBr(h.em) %> <span class="muted small">(<%= h.usuario_nome || 'Sistema' %>)</span></li><% }) %><% if (!historico.length) { %><li class="muted">Sem registros.</li><% } %></ul>
+  </div>
+</div>
+<% if (u.perfil === 'comprador') { %><div class="card"><h2>Agendamentos do comprador</h2><%- include('../partials/tabela-agendamentos', { lista, base: '/rh/agendamentos', mostrarComprador: false }) %></div><% } %>
+<%- include('../partials/rodape') %>

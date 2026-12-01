@@ -1,0 +1,17 @@
+<%- include('../partials/auth-abre') %>
+<h1>Status da solicitação</h1>
+<p class="muted">Informe o e-mail usado no cadastro.</p>
+<% if (resultado) { %>
+  <div class="alert <%= resultado.status === 'aprovado' ? 'alert-sucesso' : resultado.status === 'pendente' ? 'alert-info' : 'alert-aviso' %>">
+    <strong><%= resultado.rotulo %></strong>
+    <% if (resultado.data) { %><br><span class="small">Solicitado em <%= U.dataBr(resultado.data) %></span><% } %>
+    <% if (resultado.justificativa) { %><br><span class="small">Justificativa: <%= resultado.justificativa %></span><% } %>
+  </div>
+<% } %>
+<form method="post" action="/status-solicitacao">
+  <%- include('../partials/csrf') %>
+  <div class="field"><label for="email">E-mail corporativo</label><input type="email" id="email" name="email" required></div>
+  <button class="btn btn-block">Consultar</button>
+</form>
+<div class="auth-links"><a href="/login">← Voltar ao login</a></div>
+<%- include('../partials/auth-fecha') %>

@@ -1,0 +1,21 @@
+<%- include('../partials/topo') %>
+<h1>Configurações</h1>
+<%- include('partials-config-nav') %>
+<div class="grid grid-2">
+  <form method="post" action="/rh/configuracoes/informativo" class="card">
+    <%- include('../partials/csrf') %>
+    <h2>Informativo obrigatório ao fornecedor</h2>
+    <p class="small muted">Marcadores substituídos automaticamente pelos dados de cada treinamento: <code>{QTD_TURMAS}</code>, <code>{LISTA_TURMAS}</code>, <code>{CAPACIDADE}</code>, <code>{ANTECEDENCIA_HORAS}</code>, <code>{PENALIDADE_MESES}</code>. Assim o comprovante sempre mostra os horários efetivamente cadastrados.</p>
+    <div class="field"><textarea name="texto" rows="18"><%= atual.texto %></textarea></div>
+    <button class="btn">Salvar nova versão</button>
+  </form>
+  <div>
+    <div class="card"><h2>Pré-visualização (horários padrão)</h2><div class="informativo"><%= previa %></div></div>
+    <div class="card"><h2>Versões</h2>
+      <div class="table-wrap"><table><thead><tr><th>Versão</th><th>Criada em</th><th>Por</th><th>Comprovantes</th></tr></thead><tbody>
+        <% versoes.forEach((v, i) => { %><tr><td>#<%= v.id %><%= i === 0 ? ' (atual)' : '' %></td><td><%= U.dataBr(v.criado_em) %></td><td><%= v.autor || 'Sistema' %></td><td><%= v.usos %></td></tr><% }) %>
+      </tbody></table></div>
+      <p class="small muted">Cada comprovante emitido mantém vinculada a versão do informativo vigente na emissão.</p></div>
+  </div>
+</div>
+<%- include('../partials/rodape') %>

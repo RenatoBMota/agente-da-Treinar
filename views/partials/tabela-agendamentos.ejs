@@ -1,0 +1,19 @@
+<% /* lista, base, mostrarComprador */ %>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Protocolo</th><th>Data</th><th>Fornecedor</th><th>Tema</th><% if (mostrarComprador) { %><th>Comprador</th><% } %><th>Status</th></tr></thead>
+  <tbody>
+  <% if (!lista.length) { %><tr><td colspan="6" class="empty">Nenhum agendamento encontrado.</td></tr><% } %>
+  <% lista.forEach(a => { %>
+    <tr>
+      <td class="nowrap"><a href="<%= base %>/<%= a.id %>"><strong><%= a.protocolo %></strong></a></td>
+      <td class="nowrap"><%= U.dataBr(a.data) %><br><span class="muted small"><%= U.hBr(a.hora_inicio) %>–<%= U.hBr(a.hora_fim) %></span></td>
+      <td><%= a.nome_fantasia || a.razao_social %><br><span class="muted small"><%= U.formatCnpj(a.cnpj) %></span></td>
+      <td><%= a.tema %><br><span class="muted small"><%= a.categoria %></span></td>
+      <% if (mostrarComprador) { %><td><%= a.comprador_nome %></td><% } %>
+      <td><%- include('status', { s: a.status }) %><% if (a.cancelamento_situacao === 'fora_do_prazo') { %><br><span class="badge s-reduzida">Análise pendente</span><% } %></td>
+    </tr>
+  <% }) %>
+  </tbody>
+</table>
+</div>

@@ -1,0 +1,28 @@
+<%- include('../partials/topo') %>
+<p class="muted small mt0"><a href="<%= voltar %>">← Voltar</a></p>
+<h1><%= titulo %></h1>
+<%- include('../partials/erros') %>
+<% if (duplicado) { %>
+  <div class="alert alert-info">Fornecedor já cadastrado: <strong><%= duplicado.razao_social %></strong>.
+    <% if (origem === 'agendar') { %>
+      <form method="post" action="/app/agendar/fornecedor" class="inline"><%- include('../partials/csrf') %><input type="hidden" name="fornecedor_id" value="<%= duplicado.id %>"><button class="btn btn-sm">Usar este fornecedor</button></form>
+    <% } else { %><a href="<%= user.perfil === 'rh' ? '/rh' : '/app' %>/fornecedores/<%= duplicado.id %>">Ver cadastro</a><% } %>
+  </div>
+<% } %>
+<form method="post" action="<%= acao %>" class="card" novalidate>
+  <%- include('../partials/csrf') %>
+  <input type="hidden" name="origem" value="<%= origem %>">
+  <div class="grid grid-2">
+    <div class="field"><label class="req" for="razao_social">Razão social</label><input type="text" id="razao_social" name="razao_social" value="<%= d.razao_social || '' %>" required></div>
+    <div class="field"><label for="nome_fantasia">Nome fantasia <span class="hint">(recomendado)</span></label><input type="text" id="nome_fantasia" name="nome_fantasia" value="<%= d.nome_fantasia || '' %>"></div>
+    <div class="field"><label class="req" for="cnpj">CNPJ</label><input type="text" id="cnpj" name="cnpj" data-mask="cnpj" inputmode="numeric" value="<%= U.formatCnpj(d.cnpj) %>" required placeholder="00.000.000/0000-00"></div>
+    <div class="field"><label for="marca">Marca representada <span class="hint">(opcional)</span></label><input type="text" id="marca" name="marca" value="<%= d.marca || '' %>"></div>
+    <div class="field"><label class="req" for="representante">Nome do representante</label><input type="text" id="representante" name="representante" value="<%= d.representante || '' %>" required></div>
+    <div class="field"><label for="treinador">Nome do treinador <span class="hint">(opcional)</span></label><input type="text" id="treinador" name="treinador" value="<%= d.treinador || '' %>"></div>
+    <div class="field"><label class="req" for="telefone">Telefone</label><input type="tel" id="telefone" name="telefone" value="<%= d.telefone || '' %>" required></div>
+    <div class="field"><label class="req" for="email">E-mail</label><input type="email" id="email" name="email" value="<%= d.email || '' %>" required></div>
+  </div>
+  <p class="small muted">As alterações ficam registradas no histórico do fornecedor.</p>
+  <div style="display:flex;gap:8px;justify-content:flex-end"><a class="btn btn-sec" href="<%= voltar %>">Cancelar</a><button class="btn">Salvar</button></div>
+</form>
+<%- include('../partials/rodape') %>

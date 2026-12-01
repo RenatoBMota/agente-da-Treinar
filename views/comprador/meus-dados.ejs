@@ -1,0 +1,25 @@
+<%- include('../partials/topo') %>
+<h1>Meus dados</h1>
+<%- include('../partials/erros') %>
+<div class="grid grid-2">
+  <form method="post" action="/app/meus-dados" class="card">
+    <%- include('../partials/csrf') %>
+    <h2>Dados cadastrais</h2>
+    <div class="field"><label>Nome</label><input type="text" value="<%= user.nome %>" disabled></div>
+    <div class="field"><label>E-mail</label><input type="email" value="<%= user.email %>" disabled></div>
+    <div class="field"><label>Matrícula</label><input type="text" value="<%= user.matricula || '' %>" disabled></div>
+    <div class="grid grid-2">
+      <div class="field"><label class="req" for="setor">Setor</label><input type="text" id="setor" name="setor" value="<%= user.setor || '' %>"></div>
+      <div class="field"><label class="req" for="cargo">Cargo</label><input type="text" id="cargo" name="cargo" value="<%= user.cargo || '' %>"></div>
+    </div>
+    <div class="field"><label for="telefone">Telefone</label><input type="tel" id="telefone" name="telefone" value="<%= user.telefone || '' %>"></div>
+    <p class="small muted">Nome, e-mail e matrícula só podem ser alterados pelo RH.</p>
+    <button class="btn">Salvar</button>
+  </form>
+  <div class="card">
+    <h2>Segurança</h2>
+    <p class="muted">Último acesso: <%= U.dataBr(user.ultimo_acesso) || '-' %></p>
+    <a class="btn btn-sec" href="/trocar-senha">Alterar minha senha</a>
+  </div>
+</div>
+<%- include('../partials/rodape') %>
