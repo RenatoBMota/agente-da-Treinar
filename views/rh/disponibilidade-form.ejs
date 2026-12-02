@@ -5,6 +5,11 @@
 <%- include('../partials/erros') %>
 <form method="post" action="/rh/disponibilidade/previa" class="card" id="form-disponibilidade" novalidate>
   <%- include('../partials/csrf') %>
+  <div class="field"><label class="req">Filial</label>
+    <div class="checks">
+      <% filiaisOpc.forEach(f => { %><label class="check"><input type="checkbox" name="filiais" value="<%= f.id %>" <%= (p.filiais || []).map(Number).includes(f.id) ? 'checked' : '' %>> <%= f.nome %><% if (f.cidade) { %> <span class="muted small">(<%= f.cidade %>)</span><% } %></label><% }) %>
+    </div>
+    <% if (filiaisOpc.length > 1) { %><span class="hint">Marque várias para criar as mesmas janelas em mais de uma filial de uma vez.</span><% } %></div>
   <div class="field"><label>Tipo de cadastro</label>
     <div class="checks">
       <label class="check"><input type="radio" name="modo" value="unica" <%= p.modo !== 'recorrente' ? 'checked' : '' %>> Data única</label>

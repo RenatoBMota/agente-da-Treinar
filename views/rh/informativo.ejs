@@ -4,7 +4,7 @@
   <form method="post" action="/rh/configuracoes/informativo" class="card">
     <%- include('../partials/csrf') %>
     <h2>Informativo obrigatório ao fornecedor</h2>
-    <p class="small muted">Marcadores substituídos automaticamente pelos dados de cada treinamento: <code>{QTD_TURMAS}</code>, <code>{LISTA_TURMAS}</code>, <code>{CAPACIDADE}</code>, <code>{ANTECEDENCIA_HORAS}</code>, <code>{PENALIDADE_MESES}</code>. Assim o comprovante sempre mostra os horários efetivamente cadastrados.</p>
+    <p class="small muted">Marcadores substituídos automaticamente pelos dados de cada treinamento: <code>{QTD_TURMAS}</code>, <code>{LISTA_TURMAS}</code>, <code>{CAPACIDADE}</code>, <code>{FILIAL}</code>, <code>{ENDERECO_FILIAL}</code>, <code>{ANTECEDENCIA_HORAS}</code>, <code>{PENALIDADE_MESES}</code>. Assim o comprovante sempre mostra os horários efetivamente cadastrados.</p>
     <div class="field"><textarea name="texto" rows="18"><%= atual.texto %></textarea></div>
     <button class="btn">Salvar nova versão</button>
   </form>

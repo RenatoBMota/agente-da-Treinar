@@ -12,6 +12,7 @@ function tabelaAgendamento(ag) {
     ['Status', U.STATUS_AGENDAMENTO[ag.status]],
     ['Fornecedor', `${ag.razao_social} (${U.formatCnpj(ag.cnpj)})`],
     ['Tema', ag.tema],
+    ['Filial', [ag.filial_nome, ag.filial_endereco].filter(Boolean).join(' – ')],
     ['Data', `${U.dataBr(ag.data)} – ${U.diaSemana(ag.data)}`],
   ];
   return `<table style="border-collapse:collapse;width:100%;font-size:14px">${linhas
@@ -35,7 +36,7 @@ async function sobreAgendamento(agendamentoId, { assunto, titulo, mensagem, anex
   const para = [];
   if (paraComprador) para.push(ag.comprador_email);
   if (paraFornecedor && ag.fornecedor_email) para.push(ag.fornecedor_email);
-  if (paraRh) para.push(...email.emailsRh());
+  if (paraRh) para.push(...email.emailsRh(ag.filial_id));
   await email.enviar({ para: [...new Set(para)], assunto: `${assunto} – ${ag.protocolo}`, titulo, html, anexo });
 }
 

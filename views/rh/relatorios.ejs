@@ -3,6 +3,7 @@
   <div class="actions"><a class="btn" href="/rh/relatorios.csv?<%= qs %>">Exportar Excel/CSV</a></div></div>
 <div class="card">
   <form method="get" class="filters">
+<% if (ff.filiais.length > 1) { %><div class="field"><label for="filial">Filial</label><select id="filial" name="filial"><option value="">Todas</option><% ff.filiais.forEach(x => { %><option value="<%= x.id %>" <%= ff.valor === x.id ? 'selected' : '' %>><%= x.nome %></option><% }) %></select></div><% } %>
     <div class="field"><label for="de">De</label><input type="date" id="de" name="de" value="<%= f.de %>"></div>
     <div class="field"><label for="ate">Até</label><input type="date" id="ate" name="ate" value="<%= f.ate %>"></div>
     <div class="field"><label for="fornecedor">Fornecedor / CNPJ</label><input type="text" id="fornecedor" name="fornecedor" value="<%= f.fornecedor %>"></div>
@@ -24,6 +25,11 @@
   <div class="kpi"><div class="v"><%= ind.naoCompareceu %></div><div class="l">Não comparecimentos</div></div>
   <div class="kpi"><div class="v"><%= ind.ocupacao.bloqueadas %></div><div class="l">Janelas bloqueadas no período</div></div>
 </div>
+<% if (multiFilial && ind.porFilial.length) { %>
+<div class="card"><h2>Treinamentos por filial</h2>
+  <% const mf = Math.max(1, ...ind.porFilial.map(x => x.qtd)); ind.porFilial.forEach(x => { %><div class="bar-row"><span><%= x.nome %></span><div class="bar"><span style="width:<%= Math.round(x.qtd / mf * 100) %>%"></span></div><strong><%= x.qtd %></strong></div><% }) %>
+</div>
+<% } %>
 <div class="grid grid-3">
   <div class="card"><h2>Treinamentos por comprador</h2>
     <% const m1 = Math.max(1, ...ind.porComprador.map(x => x.qtd)); ind.porComprador.forEach(x => { %><div class="bar-row"><span><%= x.nome %></span><div class="bar"><span style="width:<%= Math.round(x.qtd / m1 * 100) %>%"></span></div><strong><%= x.qtd %></strong></div><% }) %>
@@ -38,10 +44,10 @@
 <div class="card">
   <h2>Agendamentos</h2>
   <div class="table-wrap"><table>
-    <thead><tr><th>Protocolo</th><th>Data</th><th>Fornecedor</th><th>Marca</th><th>Categoria</th><th>Comprador</th><th>Status</th><th>Particip.</th></tr></thead>
+    <thead><tr><th>Protocolo</th><th>Data</th><% if (multiFilial) { %><th>Filial</th><% } %><th>Fornecedor</th><th>Marca</th><th>Categoria</th><th>Comprador</th><th>Status</th><th>Particip.</th></tr></thead>
     <tbody>
-      <% if (!lista.length) { %><tr><td colspan="8" class="empty">Nenhum registro.</td></tr><% } %>
-      <% lista.forEach(a => { %><tr><td><a href="/rh/agendamentos/<%= a.id %>"><%= a.protocolo %></a></td><td class="nowrap"><%= U.dataBr(a.data) %></td><td><%= a.razao_social %><br><span class="muted small"><%= U.formatCnpj(a.cnpj) %></span></td><td><%= a.marca || a.fornecedor_marca || '-' %></td><td><%= a.categoria %></td><td><%= a.comprador_nome %></td><td><%- include('../partials/status', { s: a.status }) %></td><td><%= a.total_participantes ?? '-' %></td></tr><% }) %>
+      <% if (!lista.length) { %><tr><td colspan="9" class="empty">Nenhum registro.</td></tr><% } %>
+      <% lista.forEach(a => { %><tr><td><a href="/rh/agendamentos/<%= a.id %>"><%= a.protocolo %></a></td><td class="nowrap"><%= U.dataBr(a.data) %></td><% if (multiFilial) { %><td><%= a.filial_nome %></td><% } %><td><%= a.razao_social %><br><span class="muted small"><%= U.formatCnpj(a.cnpj) %></span></td><td><%= a.marca || a.fornecedor_marca || '-' %></td><td><%= a.categoria %></td><td><%= a.comprador_nome %></td><td><%- include('../partials/status', { s: a.status }) %></td><td><%= a.total_participantes ?? '-' %></td></tr><% }) %>
     </tbody>
   </table></div>
 </div>

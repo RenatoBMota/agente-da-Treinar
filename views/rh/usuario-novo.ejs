@@ -16,6 +16,8 @@
       <% perfis.forEach(p => { %><option value="<%= p.id %>" <%= d.perfil_id === p.id ? 'selected' : '' %>><%= p.nome %><%= p.area === 'rh' ? ' (área RH)' : '' %></option><% }) %>
     </select><% if (perfis.length === 1) { %><span class="hint">Somente quem gerencia permissões pode criar usuários com outros perfis.</span><% } %></div>
   </div>
+  <% if (multiFilial) { %><h2 class="mt">Filiais de acesso</h2>
+  <%- include('../partials/campo-filiais', { filiaisOpc, marcadas: d.acesso_filiais === 'especificas' ? (d.filiais || []) : [], restrito }) %><% } %>
   <div style="display:flex;gap:8px;justify-content:flex-end"><a class="btn btn-sec" href="/rh/usuarios">Cancelar</a><button class="btn">Criar usuário</button></div>
 </form>
 <%- include('../partials/rodape') %>

@@ -12,6 +12,7 @@ const comprovante = require('../services/comprovante');
 const notificacoes = require('../services/notificacoes');
 const { audit } = require('../services/auditoria');
 const { mesDaQuery } = require('./compartilhado');
+const filiais = require('../services/filiais');
 
 function montar(r, { area }) {
   const P = `/${area}`;
@@ -35,7 +36,7 @@ function montar(r, { area }) {
 
   r.get('/agendar/janela/:id', (req, res) => {
     const j = agenda.janelaComAgendamento(parseInt(req.params.id, 10));
-    if (!agenda.reservavel(j)) { req.flash('erro', 'Esta janela não está disponível.'); return res.redirect(`${P}/calendario`); }
+    if (!agenda.reservavel(j) || !filiais.podeAcessar(req.user, j.filial_id)) { req.flash('erro', 'Esta janela não está disponível.'); return res.redirect(`${P}/calendario`); }
     req.session.rascunho = { janelaId: j.id };
     res.redirect(`${P}/agendar`);
   });
@@ -58,15 +59,20 @@ function montar(r, { area }) {
     const rs = rascunho(req);
     if (!rs.fornecedorId) return res.redirect(`${P}/agendar`);
     const { ano, mes, dia } = mesDaQuery(req.query);
-    const cal = agenda.calendarioMes(ano, mes, { perfil: 'comprador', usuarioId: req.user.id });
-    const janelasDia = dia ? agenda.janelasDisponiveisNoDia(dia) : [];
-    tela(res, 'comprador/agendar-data', { titulo: 'Novo agendamento', cal, dia, janelasDia, fornecedor: fornecedores.obter(rs.fornecedorId), acao: `${P}/agendar/janela`, base: `${P}/agendar/data` });
+    const ff = filiais.filtro(req.user, req.query.filial);
+    const cal = agenda.calendarioMes(ano, mes, { perfil: 'comprador', usuarioId: req.user.id, filialIds: ff.ids });
+    cal.multi = ff.multi;
+    const janelasDia = dia ? agenda.janelasDisponiveisNoDia(dia, ff.ids) : [];
+    tela(res, 'comprador/agendar-data', {
+      titulo: 'Novo agendamento', cal, dia, janelasDia, fornecedor: fornecedores.obter(rs.fornecedorId), acao: `${P}/agendar/janela`,
+      base: ff.valor ? `${P}/agendar/data?filial=${ff.valor}` : `${P}/agendar/data`, ff, ano, mes,
+    });
   });
 
   r.post('/agendar/janela', (req, res) => {
     const rs = rascunho(req);
     const j = agenda.janelaComAgendamento(parseInt(req.body.janela_id, 10));
-    if (!agenda.reservavel(j)) { req.flash('erro', 'Esta janela não está mais disponível.'); return res.redirect(`${P}/agendar/data`); }
+    if (!agenda.reservavel(j) || !filiais.podeAcessar(req.user, j.filial_id)) { req.flash('erro', 'Esta janela não está mais disponível.'); return res.redirect(`${P}/agendar/data`); }
     rs.janelaId = j.id;
     res.redirect(rs.fornecedorId ? `${P}/agendar/dados` : `${P}/agendar`);
   });

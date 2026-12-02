@@ -12,6 +12,7 @@
     <dt>Tema</dt><dd><%= d.tema %></dd>
     <dt>Categoria</dt><dd><%= d.categoria %></dd>
     <dt>Descrição</dt><dd style="white-space:pre-wrap"><%= d.descricao %></dd>
+    <dt>Filial</dt><dd><%= janela.filial_nome %><% if (janela.filial_endereco || janela.filial_cidade) { %><br><span class="muted small"><%= [janela.filial_endereco, janela.filial_cidade].filter(Boolean).join(' – ') %></span><% } %></dd>
     <dt>Data</dt><dd><%= U.dataBr(janela.data) %> (<%= U.diaSemana(janela.data) %>)</dd>
     <dt>Horário</dt><dd><% janela.turmas.forEach(t => { %><%= t.numero %>ª turma: <%= U.hBr(t.inicio) %>–<%= U.hBr(t.fim) %><br><% }) %></dd>
     <dt>Quantidade de turmas</dt><dd><%= janela.qtd_turmas %></dd>

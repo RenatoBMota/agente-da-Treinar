@@ -1,2 +1,2 @@
-<strong><%= U.dataBr(j.data) %></strong> · <%= U.diaSemana(j.data) %> · <%= U.TURNOS[j.turno] %><br>
+<% if (j.filial_nome && (locals.multiFilial || locals.mostrarFilial)) { %><span class="tag-filial"><%= j.filial_nome %></span> <% } %><strong><%= U.dataBr(j.data) %></strong> · <%= U.diaSemana(j.data) %> · <%= U.TURNOS[j.turno] %><br>
 <span class="muted small"><% U.turmasDaJanela(j).forEach((t, i) => { %><%= i ? ' · ' : '' %><%= t.numero %>ª turma <%= U.hBr(t.inicio) %>–<%= U.hBr(t.fim) %><% }) %> · até <%= j.capacidade %> participantes/turma</span>

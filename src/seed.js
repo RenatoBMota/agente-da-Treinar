@@ -51,13 +51,21 @@ function demo() {
   const hoje = new Date();
   const base = new Date(hoje);
   base.setDate(base.getDate() + ((4 - base.getDay() + 7) % 7) - 28);
+  // Duas filiais: a padrão (renomeada) e uma segunda, com janelas no mesmo horário
+  const matriz = get('SELECT MIN(id) AS id FROM filiais').id;
+  run("UPDATE filiais SET nome = 'Matriz – Centro', cidade = 'São Paulo/SP', endereco = 'Av. Paulista, 1000 – Auditório 2' WHERE id = ?", matriz);
+  const filial2 = Number(run("INSERT INTO filiais (nome, cidade, endereco) VALUES ('Filial Campinas', 'Campinas/SP', 'Rod. Dom Pedro I, km 140 – Sala de treinamento')").lastInsertRowid);
   const janelas = [];
+  const janelas2 = [];
   for (let i = 0; i < 12; i++) {
     const d = new Date(base); d.setDate(base.getDate() + i * 7);
     const data = U.isoDate(d);
-    const r = run(`INSERT INTO janelas (data, turno, hora_inicio, hora_fim, duracao_min, intervalo_min, qtd_turmas, capacidade, criado_por)
-                   VALUES (?, 'tarde', '15:30', '17:40', 60, 10, 2, 15, 1)`, data);
+    const r = run(`INSERT INTO janelas (filial_id, data, turno, hora_inicio, hora_fim, duracao_min, intervalo_min, qtd_turmas, capacidade, criado_por)
+                   VALUES (?, ?, 'tarde', '15:30', '17:40', 60, 10, 2, 15, 1)`, matriz, data);
     janelas.push({ id: Number(r.lastInsertRowid), data });
+    const r2 = run(`INSERT INTO janelas (filial_id, data, turno, hora_inicio, hora_fim, duracao_min, intervalo_min, qtd_turmas, capacidade, criado_por)
+                   VALUES (?, ?, 'tarde', '15:30', '17:40', 60, 10, 2, 12, 1)`, filial2, data);
+    janelas2.push({ id: Number(r2.lastInsertRowid), data });
   }
   const ag = (janela, f, comprador, tema, categoria, status, extra = {}) => {
     const ano = new Date().getFullYear();
@@ -76,6 +84,8 @@ function demo() {
   ag(janelas[2], f3, c1, 'Sistema tintométrico', 'Produtos e lançamentos', 'nao_compareceu');
   ag(janelas[5], f1, c1, 'Impermeabilização', 'Instalação e aplicação', 'agendado');
   ag(janelas[6], f2, c2, 'Lançamentos da linha 2026', 'Produtos e lançamentos', 'confirmado');
+  ag(janelas2[5], f3, c2, 'Cores e acabamentos', 'Produtos e lançamentos', 'agendado');
+  ag(janelas2[6], f1, c1, 'Argamassas técnicas', 'Instalação e aplicação', 'confirmado');
   run("UPDATE janelas SET status = 'bloqueado', motivo_bloqueio = 'Evento interno – inventário', bloqueado_por = 1, bloqueado_em = datetime('now','localtime') WHERE id = ?", janelas[8].id);
   const ano = new Date().getFullYear();
   run("INSERT OR IGNORE INTO feriados (data, descricao) VALUES (?, 'Natal'), (?, 'Confraternização Universal')", `${ano}-12-25`, `${ano + 1}-01-01`);

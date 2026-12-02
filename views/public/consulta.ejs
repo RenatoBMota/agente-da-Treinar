@@ -12,6 +12,7 @@
         <dt>Fornecedor</dt><dd><%= ag.razao_social %></dd>
         <dt>CNPJ</dt><dd><%= U.formatCnpj(ag.cnpj) %></dd>
         <dt>Tema</dt><dd><%= ag.tema %></dd>
+        <% if (ag.filial_nome) { %><dt>Local</dt><dd><%= ag.filial_nome %><% if (ag.filial_endereco || ag.filial_cidade) { %><br><span class="muted small"><%= [ag.filial_endereco, ag.filial_cidade].filter(Boolean).join(' – ') %></span><% } %></dd><% } %>
         <dt>Data</dt><dd><%= U.dataBr(ag.data) %> (<%= U.diaSemana(ag.data) %>)</dd>
         <dt>Horários</dt><dd><% turmas.forEach(t => { %><%= t.numero %>ª turma: <%= U.hBr(t.inicio) %>–<%= U.hBr(t.fim) %><br><% }) %></dd>
       </dl>

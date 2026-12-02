@@ -1,13 +1,13 @@
 <%- include('../partials/topo') %>
 <div class="page-head">
   <div><h1>Calendário administrativo</h1><p class="muted mt0">Clique em um dia para ver detalhes ou em uma janela para gerenciá-la.</p></div>
-  <div class="actions"><a class="btn" href="/rh/disponibilidade/nova<%= dia ? '?data=' + dia : '' %>">+ Nova disponibilidade</a></div>
+  <div class="actions"><%- include('../partials/filtro-filial', { ff, manter: { ano, mes } }) %><% if (pode('rh.disponibilidade')) { %><a class="btn" href="/rh/disponibilidade/nova?<%= dia ? 'data=' + dia + '&' : '' %>filial=<%= ff.valor %>">+ Nova disponibilidade</a><% } %></div>
 </div>
-<div class="card"><%- include('../partials/calendario', { cal, base: '/rh/calendario', dia, modo: 'rh' }) %></div>
+<div class="card"><%- include('../partials/calendario', { cal, base, dia, modo: 'rh' }) %></div>
 <% if (infoDia) { %>
 <div class="card">
   <div class="card-title"><h2><%= U.dataBr(dia) %> · <%= U.diaSemana(dia) %><% if (infoDia.feriado) { %> <span class="badge s-feriado">Feriado: <%= infoDia.feriado %></span><% } %></h2>
-    <a class="btn btn-sm btn-sec" href="/rh/disponibilidade/nova?data=<%= dia %>">+ Janela neste dia</a></div>
+    <% if (pode('rh.disponibilidade')) { %><a class="btn btn-sm btn-sec" href="/rh/disponibilidade/nova?data=<%= dia %>&filial=<%= ff.valor %>">+ Janela neste dia</a><% } %></div>
   <% if (!infoDia.janelas.length) { %><p class="muted">Nenhuma janela cadastrada.</p><% } %>
   <% infoDia.janelas.forEach(j => { %>
     <div class="janela-opcao">

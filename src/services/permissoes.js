@@ -72,6 +72,7 @@ const MENU = {
     { rotulo: 'Configurações', icone: 'gear', abas: [
       ['/rh/configuracoes', 'Parâmetros', 'rh.configuracoes'],
       ['/rh/configuracoes/informativo', 'Informativo', 'rh.configuracoes'],
+      ['/rh/configuracoes/filiais', 'Filiais', 'rh.configuracoes'],
       ['/rh/configuracoes/feriados', 'Feriados', 'rh.configuracoes'],
       ['/rh/configuracoes/emails', 'E-mails enviados', 'rh.configuracoes'],
       ['/rh/usuarios', 'Usuários', 'rh.usuarios'],

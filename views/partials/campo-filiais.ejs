@@ -1,0 +1,10 @@
+<% /* filiaisOpc, marcadas (ids; [] = todas), restrito, desabilitado */ const restrito = !!locals.restrito; const esp = marcadas.length > 0 || restrito; %>
+<div class="field campo-filiais">
+  <div class="checks">
+    <label class="check"><input type="radio" name="acesso_filiais" value="todas" <%= esp ? '' : 'checked' %> <%= restrito || locals.desabilitado ? 'disabled' : '' %>> Todas as filiais <span class="muted small">(inclui as que forem criadas depois)</span></label>
+    <label class="check"><input type="radio" name="acesso_filiais" value="especificas" <%= esp ? 'checked' : '' %> <%= locals.desabilitado ? 'disabled' : '' %>> Somente as filiais marcadas:</label>
+  </div>
+  <div class="checks" style="padding-left:26px">
+    <% filiaisOpc.forEach(f => { %><label class="check"><input type="checkbox" name="filiais" value="<%= f.id %>" <%= marcadas.includes(f.id) ? 'checked' : '' %> <%= locals.desabilitado ? 'disabled' : '' %>> <%= f.nome %></label><% }) %>
+  </div>
+</div>

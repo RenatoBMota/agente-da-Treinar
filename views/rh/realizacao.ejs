@@ -1,5 +1,5 @@
 <%- include('../partials/topo') %>
-<h1>Controle de realização</h1>
+<div class="page-head"><h1>Controle de realização</h1><div class="actions"><%- include('../partials/filtro-filial', { ff }) %></div></div>
 <p class="muted">Registre a execução dos treinamentos: participantes por turma, treinador e observações.</p>
 <div class="card">
   <h2>Aguardando registro (<%= pendentes.length %>)</h2>

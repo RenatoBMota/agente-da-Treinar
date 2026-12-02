@@ -12,6 +12,7 @@ const notificacoes = require('../services/notificacoes');
 const { audit } = require('../services/auditoria');
 const { enviarPdf, mesDaQuery } = require('./compartilhado');
 const { permissaoPorRota } = require('../middleware');
+const filiais = require('../services/filiais');
 
 const r = express.Router();
 
@@ -47,9 +48,11 @@ r.get('/', (req, res) => {
 // ---------- Calendário ----------
 r.get('/calendario', (req, res) => {
   const { ano, mes, dia } = mesDaQuery(req.query);
-  const cal = agenda.calendarioMes(ano, mes, { perfil: 'comprador', usuarioId: req.user.id });
+  const ff = filiais.filtro(req.user, req.query.filial);
+  const cal = agenda.calendarioMes(ano, mes, { perfil: 'comprador', usuarioId: req.user.id, filialIds: ff.ids });
+  cal.multi = ff.multi;
   const janelasDia = dia ? cal.semanas.flat().find((d) => d && d.data === dia)?.janelas || [] : [];
-  res.render('comprador/calendario', { titulo: 'Calendário', cal, dia, janelasDia });
+  res.render('comprador/calendario', { titulo: 'Calendário', cal, dia, janelasDia, ff, base: ff.valor ? `/app/calendario?filial=${ff.valor}` : '/app/calendario', ano, mes });
 });
 
 // ---------- Novo agendamento e novo fornecedor (compartilhados com o RH) ----------
@@ -131,9 +134,11 @@ r.get('/agendamentos/:id/reagendar', (req, res) => {
     return res.redirect(`/app/agendamentos/${ag.id}`);
   }
   const { ano, mes, dia } = mesDaQuery(req.query);
-  const cal = agenda.calendarioMes(ano, mes, { perfil: 'comprador', usuarioId: req.user.id });
+  const ffR = filiais.filtro(req.user, '');
+  const cal = agenda.calendarioMes(ano, mes, { perfil: 'comprador', usuarioId: req.user.id, filialIds: ffR.ids });
+  cal.multi = ffR.multi;
   res.render('comprador/agendar-data', {
-    titulo: `Reagendar ${ag.protocolo}`, cal, dia, janelasDia: dia ? agenda.janelasDisponiveisNoDia(dia) : [],
+    titulo: `Reagendar ${ag.protocolo}`, cal, dia, janelasDia: dia ? agenda.janelasDisponiveisNoDia(dia, ffR.ids) : [],
     fornecedor: fornecedores.obter(ag.fornecedor_id), reagendando: ag,
     acao: `/app/agendamentos/${ag.id}/reagendar`, base: `/app/agendamentos/${ag.id}/reagendar`,
   });
@@ -143,6 +148,8 @@ r.post('/agendamentos/:id/reagendar', (req, res) => {
   const ag = meuAgendamento(req, res);
   if (!ag) return;
   try {
+    const nova = agenda.janelaComAgendamento(parseInt(req.body.janela_id, 10));
+    if (nova && !filiais.podeAcessar(req.user, nova.filial_id)) throw new ags.RegraError('Você não tem acesso à filial desta janela.');
     const { novoId } = ags.reagendar({ agendamentoId: ag.id, usuario: req.user, novaJanelaId: parseInt(req.body.janela_id, 10) });
     const novo = ags.buscar(novoId);
     audit(req, 'agendamento_reagendado', 'agendamento', ag.id, { de: ag.protocolo, para: novo.protocolo, nova_data: novo.data });

@@ -216,12 +216,15 @@ function listar(f = {}) {
   if (f.marca) { where.push('(a.marca LIKE ? OR f.marca LIKE ?)'); p.push(`%${f.marca}%`, `%${f.marca}%`); }
   if (f.categoria) { where.push('a.categoria = ?'); p.push(f.categoria); }
   if (f.protocolo) { where.push('a.protocolo LIKE ?'); p.push(`%${f.protocolo}%`); }
+  if (f.filialIds) where.push(require('./filiais').sqlIn('j.filial_id', f.filialIds));
   if (f.pendenteAnalise) { where.push("a.cancelamento_situacao = 'fora_do_prazo'"); }
   const rows = all(
     `SELECT a.*, j.data, j.hora_inicio, j.hora_fim, j.qtd_turmas, j.duracao_min, j.intervalo_min, j.capacidade, j.turno,
-            f.razao_social, f.nome_fantasia, f.cnpj, f.marca AS fornecedor_marca, u.nome AS comprador_nome
+            f.razao_social, f.nome_fantasia, f.cnpj, f.marca AS fornecedor_marca, u.nome AS comprador_nome,
+            j.filial_id, fl.nome AS filial_nome
        FROM agendamentos a
        JOIN janelas j ON j.id = a.janela_id
+       LEFT JOIN filiais fl ON fl.id = j.filial_id
        JOIN fornecedores f ON f.id = a.fornecedor_id
        JOIN usuarios u ON u.id = a.comprador_id
       ${where.length ? 'WHERE ' + where.join(' AND ') : ''}

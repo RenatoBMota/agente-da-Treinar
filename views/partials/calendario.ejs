@@ -1,5 +1,7 @@
 <%
-  // Parâmetros: cal, base, dia, modo ('rh' | 'comprador' | 'selecao')
+  // Parâmetros: cal, base, dia, modo ('rh' | 'comprador' | 'selecao'). cal.multi: mostra a filial em cada janela
+  const sep = base.includes('?') ? '&' : '?';
+  const comFilial = (txt, j) => (cal.multi && j.filial_nome ? `${txt} · ${j.filial_nome}` : txt);
   const rotuloDia = { disponivel: 'Disponível', reduzida: 'Disponibilidade reduzida', lotado: 'Lotado', agendado: 'Agendado', bloqueado: 'Bloqueado', passado: 'Encerrado' };
   const linkJanela = (j) => {
     if (modo === 'rh') return `/rh/janelas/${j.id}`;
@@ -8,16 +10,16 @@
   };
   const textoChip = (j) => {
     const h = U.hBr(j.hora_inicio);
-    if (j.situacao === 'bloqueado') return `${h} Bloqueado`;
-    if (j.situacao === 'agendado') return modo === 'rh' || j.propria ? `${h} ${j.nome_fantasia || j.razao_social}` : `${h} Ocupado`;
-    if (j.situacao === 'encerrado') return `${h} Encerrado`;
-    return `${h} Livre`;
+    if (j.situacao === 'bloqueado') return comFilial(`${h} Bloqueado`, j);
+    if (j.situacao === 'agendado') return comFilial(modo === 'rh' || j.propria ? `${h} ${j.nome_fantasia || j.razao_social}` : `${h} Ocupado`, j);
+    if (j.situacao === 'encerrado') return comFilial(`${h} Encerrado`, j);
+    return comFilial(`${h} Livre`, j);
   };
 %>
 <div class="cal-head">
-  <a class="btn btn-sec btn-sm" href="<%= base %>?ano=<%= cal.anterior.ano %>&mes=<%= cal.anterior.mes %>" aria-label="Mês anterior">‹ Anterior</a>
+  <a class="btn btn-sec btn-sm" href="<%= base %><%= sep %>ano=<%= cal.anterior.ano %>&mes=<%= cal.anterior.mes %>" aria-label="Mês anterior">‹ Anterior</a>
   <h2><%= cal.nomeMes %> <%= cal.ano %></h2>
-  <a class="btn btn-sec btn-sm" href="<%= base %>?ano=<%= cal.proximo.ano %>&mes=<%= cal.proximo.mes %>" aria-label="Próximo mês">Próximo ›</a>
+  <a class="btn btn-sec btn-sm" href="<%= base %><%= sep %>ano=<%= cal.proximo.ano %>&mes=<%= cal.proximo.mes %>" aria-label="Próximo mês">Próximo ›</a>
 </div>
 <div class="table-wrap">
 <table class="cal">
@@ -26,10 +28,11 @@
   <% cal.semanas.forEach(sem => { %><tr>
     <% sem.forEach(d => { if (!d) { %><td class="vazio"></td><% return; } %>
       <td class="<%= d.status ? 'd-' + d.status : '' %> <%= d.hoje ? 'hoje' : '' %> <%= dia === d.data ? 'sel' : '' %>" <% if (d.status) { %>title="<%= rotuloDia[d.status] %>"<% } %>>
-        <% if (d.janelas.length || modo === 'rh') { %><a class="dia" href="<%= base %>?dia=<%= d.data %>" aria-label="<%= U.dataBr(d.data) %><%= d.status ? ' – ' + rotuloDia[d.status] : '' %>"></a><% } %>
+        <% if (d.janelas.length || modo === 'rh') { %><a class="dia" href="<%= base %><%= sep %>dia=<%= d.data %>" aria-label="<%= U.dataBr(d.data) %><%= d.status ? ' – ' + rotuloDia[d.status] : '' %>"></a><% } %>
         <div class="num"><span><%= d.dia %></span><% if (d.feriado) { %><span class="feriado-tag" title="<%= d.feriado %>">Feriado</span><% } %></div>
         <% d.janelas.forEach(j => { const href = linkJanela(j); const cls = `chip ${j.situacao} ${j.propria && j.ag_id ? 'propria' : ''}`; %>
-          <% if (href) { %><a class="<%= cls %>" href="<%= href %>"><%= textoChip(j) %></a><% } else { %><span class="<%= cls %>"><%= textoChip(j) %></span><% } %>
+          <% const tit = textoChip(j); const [linha1, linha2] = cal.multi && j.filial_nome ? [tit.slice(0, -(j.filial_nome.length + 3)), j.filial_nome] : [tit, '']; %>
+          <% if (href) { %><a class="<%= cls %>" href="<%= href %>" title="<%= tit %>"><span class="t"><%= linha1 %></span><% if (linha2) { %><span class="filial"><%= linha2 %></span><% } %></a><% } else { %><span class="<%= cls %>" title="<%= tit %>"><span class="t"><%= linha1 %></span><% if (linha2) { %><span class="filial"><%= linha2 %></span><% } %></span><% } %>
         <% }) %>
         <% if (d.status) { %><span class="marcador"><%= d.status === 'disponivel' || d.status === 'reduzida' ? d.livres + ' livre' + (d.livres > 1 ? 's' : '') : rotuloDia[d.status] %></span><% } %>
       </td>

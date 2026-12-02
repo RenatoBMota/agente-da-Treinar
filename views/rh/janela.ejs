@@ -14,6 +14,7 @@
   <div class="card">
     <h2>Configuração</h2>
     <dl class="info">
+      <dt>Filial</dt><dd><%= j.filial_nome %><% if (j.filial_cidade || j.filial_endereco) { %><br><span class="muted small"><%= [j.filial_endereco, j.filial_cidade].filter(Boolean).join(' – ') %></span><% } %></dd>
       <dt>Turmas</dt><dd><% j.turmas.forEach(t => { %><%= t.numero %>ª turma: <%= U.hBr(t.inicio) %>–<%= U.hBr(t.fim) %><br><% }) %></dd>
       <dt>Duração / intervalo</dt><dd><%= j.duracao_min %> min / <%= j.intervalo_min %> min</dd>
       <dt>Capacidade</dt><dd><%= j.capacidade %> participantes por turma</dd>

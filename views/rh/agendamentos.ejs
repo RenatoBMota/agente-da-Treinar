@@ -3,6 +3,7 @@
   <div class="actions"><% if (analise) { %><a class="btn btn-sec" href="/rh/agendamentos">Ver todos</a><% } else { %><a class="btn btn-sec" href="/rh/agendamentos?analise=1">Cancelamentos a analisar</a><% } %><% if (pode('rh.agendar')) { %><a class="btn" href="/rh/agendar?novo=1">+ Novo agendamento</a><% } %></div></div>
 <div class="card">
   <form method="get" class="filters mb">
+<% if (ff.filiais.length > 1) { %><div class="field"><label for="filial">Filial</label><select id="filial" name="filial"><option value="">Todas</option><% ff.filiais.forEach(x => { %><option value="<%= x.id %>" <%= ff.valor === x.id ? 'selected' : '' %>><%= x.nome %></option><% }) %></select></div><% } %>
     <div class="field"><label for="protocolo">Protocolo</label><input type="text" id="protocolo" name="protocolo" value="<%= f.protocolo %>"></div>
     <div class="field"><label for="de">De</label><input type="date" id="de" name="de" value="<%= f.de %>"></div>
     <div class="field"><label for="ate">Até</label><input type="date" id="ate" name="ate" value="<%= f.ate %>"></div>

@@ -1,14 +1,17 @@
 'use strict';
 const { all, get, run, tx } = require('../db');
 const U = require('../util');
+const { sqlIn } = require('./filiais');
 
 const ATIVOS_SQL = "('agendado','confirmado','realizado','nao_compareceu')";
 
 function janelaComAgendamento(id) {
   return get(
     `SELECT j.*, a.id AS ag_id, a.protocolo, a.status AS ag_status, a.comprador_id, a.tema,
-            f.razao_social, f.nome_fantasia, f.cnpj, u.nome AS comprador_nome
+            f.razao_social, f.nome_fantasia, f.cnpj, u.nome AS comprador_nome,
+            fl.nome AS filial_nome, fl.cidade AS filial_cidade, fl.endereco AS filial_endereco
        FROM janelas j
+       LEFT JOIN filiais fl ON fl.id = j.filial_id
        LEFT JOIN agendamentos a ON a.janela_id = j.id AND a.status IN ${ATIVOS_SQL}
        LEFT JOIN fornecedores f ON f.id = a.fornecedor_id
        LEFT JOIN usuarios u ON u.id = a.comprador_id
@@ -16,17 +19,20 @@ function janelaComAgendamento(id) {
   );
 }
 
-function conflitos(data, horaInicio, horaFim, ignorarId = 0) {
+/** Janelas da mesma filial que se sobrepõem ao horário (filiais diferentes podem ter o mesmo horário). */
+function conflitos(data, horaInicio, horaFim, ignorarId = 0, filialId = null) {
   const ini = U.toMin(horaInicio);
   const fim = U.toMin(horaFim);
-  return all('SELECT * FROM janelas WHERE data = ? AND id <> ?', data, ignorarId)
+  if (filialId == null && ignorarId) filialId = (get('SELECT filial_id FROM janelas WHERE id = ?', ignorarId) || {}).filial_id;
+  return all('SELECT * FROM janelas WHERE data = ? AND id <> ? AND filial_id IS ?', data, ignorarId, filialId ?? null)
     .filter((j) => ini < U.toMin(j.hora_fim) && U.toMin(j.hora_inicio) < fim);
 }
 
 /** Valida e normaliza os parâmetros de criação de disponibilidade. Retorna { erros, p }. */
-function normalizarParametros(body) {
+function normalizarParametros(body, filiaisPermitidas = null) {
   const erros = [];
   const p = {
+    filiais: [...new Set([].concat(body.filiais || []).map(Number))].filter((id) => !filiaisPermitidas || filiaisPermitidas.includes(id)),
     modo: body.modo === 'recorrente' ? 'recorrente' : 'unica',
     data: body.data,
     data_inicio: body.data_inicio,
@@ -49,6 +55,7 @@ function normalizarParametros(body) {
     else if ((U.parseDate(p.data_fim) - U.parseDate(p.data_inicio)) / 86400000 > 366) erros.push('O período máximo é de 1 ano.');
     if (!p.dias.length) erros.push('Selecione ao menos um dia da semana.');
   }
+  if (!p.filiais.length) erros.push('Selecione ao menos uma filial.');
   if (!p.turno) erros.push('Selecione o turno.');
   if (!/^\d{2}:\d{2}$/.test(p.hora_inicio || '')) erros.push('Informe o horário inicial.');
   if (!(p.duracao >= 10 && p.duracao <= 600)) erros.push('Duração deve estar entre 10 e 600 minutos.');
@@ -72,10 +79,11 @@ function previa(p) {
     }
   }
   const hoje = U.isoDate();
-  return datas.map((data) => {
-    const item = { data, diaSemana: U.diaSemana(data), situacao: 'ok', detalhe: '' };
+  const nomes = Object.fromEntries(all('SELECT id, nome FROM filiais').map((f) => [f.id, f.nome]));
+  return datas.flatMap((data) => p.filiais.map((filialId) => ({ data, filialId }))).map(({ data, filialId }) => {
+    const item = { data, diaSemana: U.diaSemana(data), filial_id: filialId, filial_nome: nomes[filialId], situacao: 'ok', detalhe: '' };
     const feriado = get('SELECT * FROM feriados WHERE data = ?', data);
-    const conf = conflitos(data, p.hora_inicio, p.hora_fim);
+    const conf = conflitos(data, p.hora_inicio, p.hora_fim, 0, filialId);
     if (data < hoje) { item.situacao = 'passado'; item.detalhe = 'Data já passou'; }
     else if (conf.length) { item.situacao = 'conflito'; item.detalhe = `Conflita com janela ${U.hBr(conf[0].hora_inicio)}–${U.hBr(conf[0].hora_fim)}`; }
     else if (feriado && p.pular_feriados) { item.situacao = 'feriado'; item.detalhe = `Feriado: ${feriado.descricao}`; }
@@ -90,11 +98,11 @@ function criar(p, usuarioId) {
     const ids = [];
     for (const it of itens) {
       // revalida dentro da transação para evitar sobreposição criada em paralelo
-      if (conflitos(it.data, p.hora_inicio, p.hora_fim).length) continue;
+      if (conflitos(it.data, p.hora_inicio, p.hora_fim, 0, it.filial_id).length) continue;
       const r = run(
-        `INSERT INTO janelas (data, turno, hora_inicio, hora_fim, duracao_min, intervalo_min, qtd_turmas, capacidade, status, lote, criado_por)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        it.data, p.turno, p.hora_inicio, p.hora_fim, p.duracao, p.intervalo, p.qtd_turmas, p.capacidade, p.status, lote, usuarioId,
+        `INSERT INTO janelas (filial_id, data, turno, hora_inicio, hora_fim, duracao_min, intervalo_min, qtd_turmas, capacidade, status, lote, criado_por)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        it.filial_id, it.data, p.turno, p.hora_inicio, p.hora_fim, p.duracao, p.intervalo, p.qtd_turmas, p.capacidade, p.status, lote, usuarioId,
       );
       ids.push(Number(r.lastInsertRowid));
     }
@@ -119,19 +127,20 @@ function situacaoJanela(j) {
  * Monta o calendário mensal. Para o comprador, janelas bloqueadas não aparecem e
  * reservas de outros compradores aparecem apenas como "Ocupado".
  */
-function calendarioMes(ano, mes, { perfil, usuarioId }) {
+function calendarioMes(ano, mes, { perfil, usuarioId, filialIds }) {
   const primeiro = new Date(ano, mes - 1, 1);
   const ultimo = new Date(ano, mes, 0);
   const inicio = U.isoDate(primeiro);
   const fim = U.isoDate(ultimo);
   const janelas = all(
     `SELECT j.*, a.id AS ag_id, a.protocolo, a.status AS ag_status, a.comprador_id, a.tema,
-            f.razao_social, f.nome_fantasia
+            f.razao_social, f.nome_fantasia, fl.nome AS filial_nome
        FROM janelas j
+       JOIN filiais fl ON fl.id = j.filial_id
        LEFT JOIN agendamentos a ON a.janela_id = j.id AND a.status IN ${ATIVOS_SQL}
        LEFT JOIN fornecedores f ON f.id = a.fornecedor_id
-      WHERE j.data BETWEEN ? AND ?
-      ORDER BY j.data, j.hora_inicio`, inicio, fim,
+      WHERE j.data BETWEEN ? AND ? ${filialIds ? `AND ${sqlIn('j.filial_id', filialIds)}` : ''}
+      ORDER BY j.data, j.hora_inicio, fl.nome`, inicio, fim,
   );
   const feriados = Object.fromEntries(all('SELECT data, descricao FROM feriados WHERE data BETWEEN ? AND ?', inicio, fim).map((f) => [f.data, f.descricao]));
   const porDia = {};
@@ -175,11 +184,12 @@ function navMes(ano, mes, delta) {
   return { ano: d.getFullYear(), mes: d.getMonth() + 1 };
 }
 
-function janelasDisponiveisNoDia(data) {
+function janelasDisponiveisNoDia(data, filialIds = null) {
   return all(
-    `SELECT j.*, a.id AS ag_id FROM janelas j
+    `SELECT j.*, a.id AS ag_id, fl.nome AS filial_nome, fl.cidade AS filial_cidade FROM janelas j
+       JOIN filiais fl ON fl.id = j.filial_id
        LEFT JOIN agendamentos a ON a.janela_id = j.id AND a.status IN ${ATIVOS_SQL}
-      WHERE j.data = ? ORDER BY j.hora_inicio`, data,
+      WHERE j.data = ? ${filialIds ? `AND ${sqlIn('j.filial_id', filialIds)}` : ''} ORDER BY j.hora_inicio, fl.nome`, data,
   ).filter(reservavel).map((j) => ({ ...j, turmas: U.turmasDaJanela(j) }));
 }
 

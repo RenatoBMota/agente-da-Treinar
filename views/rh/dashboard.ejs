@@ -1,7 +1,7 @@
 <%- include('../partials/topo') %>
 <div class="page-head">
-  <div><h1>Dashboard</h1><p class="muted mt0">Visão consolidada dos treinamentos de fornecedores.</p></div>
-  <div class="actions"><a class="btn" href="/rh/disponibilidade/nova">+ Nova disponibilidade</a><a class="btn btn-sec" href="/rh/relatorios">Relatórios</a></div>
+  <div><h1>Dashboard</h1><p class="muted mt0">Visão consolidada dos treinamentos de fornecedores<%= ff.selecionada ? ' · ' + ff.selecionada.nome : (ff.filiais.length > 1 ? ' · todas as filiais' : '') %>.</p></div>
+  <div class="actions"><%- include('../partials/filtro-filial', { ff }) %><% if (pode('rh.disponibilidade')) { %><a class="btn" href="/rh/disponibilidade/nova?filial=<%= ff.valor %>">+ Nova disponibilidade</a><% } %><% if (pode('rh.relatorios')) { %><a class="btn btn-sec" href="/rh/relatorios?filial=<%= ff.valor %>">Relatórios</a><% } %></div>
 </div>
 <% if (k.pendentesAnalise.length) { %><div class="alert alert-aviso"><strong><%= k.pendentesAnalise.length %> cancelamento(s) fora do prazo</strong> aguardando análise de penalidade. <a href="/rh/agendamentos?analise=1">Analisar</a></div><% } %>
 <% if (k.pendentesRealizacao) { %><div class="alert alert-info"><strong><%= k.pendentesRealizacao %> treinamento(s)</strong> já ocorridos sem registro de realização. <a href="/rh/realizacao">Registrar</a></div><% } %>

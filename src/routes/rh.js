@@ -17,6 +17,7 @@ const { audit, ACOES } = require('../services/auditoria');
 const { enviarPdf, mesDaQuery, reemitir } = require('./compartilhado');
 const { encerrarSessoes, permissaoPorRota } = require('../middleware');
 const permissoes = require('../services/permissoes');
+const filiais = require('../services/filiais');
 
 const r = express.Router();
 
@@ -58,6 +59,9 @@ require('./assistente').montar(r, { area: 'rh' });
 const esc = email.esc;
 const naoEncontrado = (res, msg = 'Registro não encontrado.') => res.status(404).render('erro', { titulo: 'Não encontrado', mensagem: msg });
 const id = (req) => parseInt(req.params.id, 10);
+/** Filtro de filial da página (?filial=) já limitado às filiais do usuário. */
+const filtroFilial = (req, valor = req.query.filial) => filiais.filtro(req.user, valor);
+const semAcesso = (res) => res.status(403).render('erro', { titulo: 'Acesso negado', mensagem: 'Este registro pertence a uma filial que você não acessa.' });
 
 // ======================= Dashboard =======================
 r.get('/', (req, res) => {
@@ -66,15 +70,18 @@ r.get('/', (req, res) => {
     if (destino && destino !== '/rh') return res.redirect(destino);
     return res.status(403).render('erro', { titulo: 'Sem permissões', mensagem: 'Seu perfil ainda não tem nenhuma função liberada. Procure o administrador do RH.' });
   }
-  res.render('rh/dashboard', { titulo: 'Dashboard', k: indicadores.dashboard() });
+  const ff = filtroFilial(req);
+  res.render('rh/dashboard', { titulo: 'Dashboard', k: indicadores.dashboard(ff.escopo), ff });
 });
 
 // ======================= Calendário =======================
 r.get('/calendario', (req, res) => {
   const { ano, mes, dia } = mesDaQuery(req.query);
-  const cal = agenda.calendarioMes(ano, mes, { perfil: 'rh' });
+  const ff = filtroFilial(req);
+  const cal = agenda.calendarioMes(ano, mes, { perfil: 'rh', filialIds: ff.escopo });
+  cal.multi = ff.multi;
   const infoDia = dia ? cal.semanas.flat().find((d) => d && d.data === dia) : null;
-  res.render('rh/calendario', { titulo: 'Calendário', cal, dia, infoDia });
+  res.render('rh/calendario', { titulo: 'Calendário', cal, dia, infoDia, ff, base: ff.valor ? `/rh/calendario?filial=${ff.valor}` : '/rh/calendario', ano, mes });
 });
 
 // ======================= Disponibilidade =======================
@@ -82,45 +89,56 @@ r.get('/disponibilidade', (req, res) => {
   const de = /^\d{4}-\d{2}-\d{2}$/.test(req.query.de || '') ? req.query.de : U.isoDate();
   const ate = /^\d{4}-\d{2}-\d{2}$/.test(req.query.ate || '') ? req.query.ate : U.addDays(de, 90);
   const situacao = req.query.situacao || '';
+  const ff = filtroFilial(req);
   const lista = all(
-    `SELECT j.*, a.id AS ag_id, a.protocolo, f.razao_social FROM janelas j
+    `SELECT j.*, a.id AS ag_id, a.protocolo, f.razao_social, f.nome_fantasia, fl.nome AS filial_nome FROM janelas j
+       JOIN filiais fl ON fl.id = j.filial_id
        LEFT JOIN agendamentos a ON a.janela_id = j.id AND a.status IN ${agenda.ATIVOS_SQL}
        LEFT JOIN fornecedores f ON f.id = a.fornecedor_id
-      WHERE j.data BETWEEN ? AND ? ORDER BY j.data, j.hora_inicio`, de, ate,
+      WHERE j.data BETWEEN ? AND ? ${ff.escopo ? `AND ${filiais.sqlIn('j.filial_id', ff.escopo)}` : ''} ORDER BY j.data, j.hora_inicio, fl.nome`, de, ate,
   ).map((j) => ({ ...j, situacao: agenda.situacaoJanela(j) })).filter((j) => !situacao || j.situacao === situacao);
-  res.render('rh/disponibilidade', { titulo: 'Disponibilidade', lista, de, ate, situacao });
+  res.render('rh/disponibilidade', { titulo: 'Disponibilidade', lista, de, ate, situacao, ff });
 });
 
-function padroesForm(query = {}) {
+function padroesForm(req) {
+  const query = req.query;
   const c = config.getAll();
+  const minhas = filiais.doUsuario(req.user);
+  const pre = minhas.find((f) => f.id === parseInt(query.filial, 10));
   return {
+    filiais: pre ? [pre.id] : minhas.length === 1 ? [minhas[0].id] : [],
     modo: query.modo || 'unica', data: query.data || '', data_inicio: '', data_fim: '', dias: [4],
     turno: c.padrao_turno, hora_inicio: c.padrao_hora_inicio, duracao: c.padrao_duracao, intervalo: c.padrao_intervalo,
     qtd_turmas: c.padrao_qtd_turmas, capacidade: c.padrao_capacidade, status: 'disponivel', pular_feriados: true,
   };
 }
 
-r.get('/disponibilidade/nova', (req, res) => {
-  res.render('rh/disponibilidade-form', { titulo: 'Nova disponibilidade', p: padroesForm(req.query), erros: [] });
-});
+/** Formulário de disponibilidade com as filiais que o usuário pode usar. */
+function formDisponibilidade(req, res, p, erros = []) {
+  if (erros.length) res.status(400);
+  res.render('rh/disponibilidade-form', { titulo: 'Nova disponibilidade', p, erros, filiaisOpc: filiais.doUsuario(req.user) });
+}
+const minhasFiliais = (req) => filiais.doUsuario(req.user).map((f) => f.id);
+
+r.get('/disponibilidade/nova', (req, res) => formDisponibilidade(req, res, padroesForm(req)));
 
 r.post('/disponibilidade/previa', (req, res) => {
-  const { erros, p } = agenda.normalizarParametros(req.body);
-  if (erros.length) return res.status(400).render('rh/disponibilidade-form', { titulo: 'Nova disponibilidade', p: { ...p, dias: p.dias }, erros });
+  const { erros, p } = agenda.normalizarParametros(req.body, minhasFiliais(req));
+  if (erros.length) return formDisponibilidade(req, res, p, erros);
   const itens = agenda.previa(p);
   res.render('rh/disponibilidade-previa', { titulo: 'Prévia da disponibilidade', p, itens, turmas: U.turmasDaJanela({ hora_inicio: p.hora_inicio, duracao_min: p.duracao, intervalo_min: p.intervalo, qtd_turmas: p.qtd_turmas }) });
 });
 
 r.post('/disponibilidade/ajustar', (req, res) => {
-  const { p } = agenda.normalizarParametros(req.body);
-  res.render('rh/disponibilidade-form', { titulo: 'Nova disponibilidade', p, erros: [] });
+  const { p } = agenda.normalizarParametros(req.body, minhasFiliais(req));
+  formDisponibilidade(req, res, p);
 });
 
 r.post('/disponibilidade/criar', (req, res) => {
-  const { erros, p } = agenda.normalizarParametros(req.body);
-  if (erros.length) return res.status(400).render('rh/disponibilidade-form', { titulo: 'Nova disponibilidade', p, erros });
+  const { erros, p } = agenda.normalizarParametros(req.body, minhasFiliais(req));
+  if (erros.length) return formDisponibilidade(req, res, p, erros);
   const { ids, lote } = agenda.criar(p, req.user.id);
-  audit(req, 'janela_criada', 'janela', ids[0] || null, { quantidade: ids.length, lote, modo: p.modo, horario: `${p.hora_inicio}-${p.hora_fim}` });
+  audit(req, 'janela_criada', 'janela', ids[0] || null, { quantidade: ids.length, lote, modo: p.modo, horario: `${p.hora_inicio}-${p.hora_fim}`, filiais: p.filiais });
   req.flash(ids.length ? 'sucesso' : 'aviso', ids.length ? `${ids.length} janela(s) criada(s) com sucesso.` : 'Nenhuma janela foi criada (todas as datas tinham impedimento).');
   res.redirect('/rh/disponibilidade');
 });
@@ -128,16 +146,17 @@ r.post('/disponibilidade/criar', (req, res) => {
 // ======================= Janelas: detalhe, edição, bloqueio =======================
 const MOTIVOS_BLOQUEIO = ['Indisponibilidade de sala', 'Evento interno', 'Reunião corporativa', 'Manutenção da estrutura', 'Indisponibilidade da equipe', 'Outros imprevistos'];
 
-function janelaDetalhe(jid) {
+/** Janela com dados completos; null se não existir ou for de uma filial que o usuário não acessa. */
+function janelaDetalhe(jid, req) {
   const j = agenda.janelaComAgendamento(jid);
-  if (!j) return null;
+  if (!j || !filiais.podeAcessar(req.user, j.filial_id)) return null;
   j.situacao = agenda.situacaoJanela(j);
   j.turmas = U.turmasDaJanela(j);
   return j;
 }
 
 r.get('/janelas/:id', (req, res) => {
-  const j = janelaDetalhe(id(req));
+  const j = janelaDetalhe(id(req), req);
   if (!j) return naoEncontrado(res);
   const historico = all(
     `SELECT au.*, u.nome AS usuario_nome FROM auditoria au LEFT JOIN usuarios u ON u.id = au.usuario_id
@@ -148,10 +167,10 @@ r.get('/janelas/:id', (req, res) => {
 });
 
 r.post('/janelas/:id/editar', (req, res) => {
-  const j = janelaDetalhe(id(req));
+  const j = janelaDetalhe(id(req), req);
   if (!j) return naoEncontrado(res);
   if (j.ag_id) { req.flash('erro', 'Não é possível editar uma janela com agendamento ativo. Cancele ou reagende a reserva antes.'); return res.redirect(`/rh/janelas/${j.id}`); }
-  const { erros, p } = agenda.normalizarParametros({ ...req.body, modo: 'unica', data: j.data, status: j.status });
+  const { erros, p } = agenda.normalizarParametros({ ...req.body, filiais: [j.filial_id], modo: 'unica', data: j.data, status: j.status });
   if (!erros.length && agenda.conflitos(j.data, p.hora_inicio, p.hora_fim, j.id).length) erros.push('O novo horário conflita com outra janela do mesmo dia.');
   if (erros.length) { req.flash('erro', erros.join(' ')); return res.redirect(`/rh/janelas/${j.id}`); }
   run('UPDATE janelas SET turno = ?, hora_inicio = ?, hora_fim = ?, duracao_min = ?, intervalo_min = ?, qtd_turmas = ?, capacidade = ? WHERE id = ?',
@@ -162,14 +181,14 @@ r.post('/janelas/:id/editar', (req, res) => {
 });
 
 r.get('/janelas/:id/bloquear', (req, res) => {
-  const j = janelaDetalhe(id(req));
+  const j = janelaDetalhe(id(req), req);
   if (!j) return naoEncontrado(res);
   if (j.status === 'bloqueado') return res.redirect(`/rh/janelas/${j.id}`);
   res.render('rh/janela-bloquear', { titulo: 'Bloquear janela', j, motivos: MOTIVOS_BLOQUEIO, erro: null });
 });
 
 r.post('/janelas/:id/bloquear', (req, res) => {
-  const j = janelaDetalhe(id(req));
+  const j = janelaDetalhe(id(req), req);
   if (!j) return naoEncontrado(res);
   const tipo = String(req.body.motivo_tipo || '');
   const texto = String(req.body.motivo_texto || '').trim();
@@ -214,7 +233,7 @@ r.post('/janelas/:id/bloquear', (req, res) => {
 });
 
 r.post('/janelas/:id/desbloquear', (req, res) => {
-  const j = janelaDetalhe(id(req));
+  const j = janelaDetalhe(id(req), req);
   if (!j) return naoEncontrado(res);
   if (j.status !== 'bloqueado') { req.flash('erro', 'A janela não está bloqueada.'); return res.redirect(`/rh/janelas/${j.id}`); }
   if (j.data < U.isoDate()) { req.flash('erro', 'Não é possível reativar uma janela de data passada.'); return res.redirect(`/rh/janelas/${j.id}`); }
@@ -229,7 +248,7 @@ r.post('/janelas/:id/desbloquear', (req, res) => {
 });
 
 r.post('/janelas/:id/excluir', (req, res) => {
-  const j = janelaDetalhe(id(req));
+  const j = janelaDetalhe(id(req), req);
   if (!j) return naoEncontrado(res);
   if (get('SELECT 1 FROM agendamentos WHERE janela_id = ?', j.id)) {
     req.flash('erro', 'Esta janela possui histórico de agendamentos e não pode ser excluída. Use o bloqueio.');
@@ -243,17 +262,21 @@ r.post('/janelas/:id/excluir', (req, res) => {
 
 r.get('/bloqueios', (req, res) => {
   const hoje = U.isoDate();
+  const ff = filtroFilial(req);
+  const fsql = ff.escopo ? `AND ${filiais.sqlIn('j.filial_id', ff.escopo)}` : '';
   const bloqueadas = all(
-    `SELECT j.*, u.nome AS bloqueado_por_nome FROM janelas j LEFT JOIN usuarios u ON u.id = j.bloqueado_por
-      WHERE j.status = 'bloqueado' ${req.query.todas ? '' : 'AND j.data >= ?'} ORDER BY j.data`, ...(req.query.todas ? [] : [hoje]),
+    `SELECT j.*, u.nome AS bloqueado_por_nome, fl.nome AS filial_nome FROM janelas j JOIN filiais fl ON fl.id = j.filial_id
+       LEFT JOIN usuarios u ON u.id = j.bloqueado_por
+      WHERE j.status = 'bloqueado' ${req.query.todas ? '' : 'AND j.data >= ?'} ${fsql} ORDER BY j.data`, ...(req.query.todas ? [] : [hoje]),
   );
   const proximas = all(
-    `SELECT j.*, a.id AS ag_id, a.protocolo, f.razao_social FROM janelas j
+    `SELECT j.*, a.id AS ag_id, a.protocolo, f.razao_social, fl.nome AS filial_nome FROM janelas j
+       JOIN filiais fl ON fl.id = j.filial_id
        LEFT JOIN agendamentos a ON a.janela_id = j.id AND a.status IN ${agenda.ATIVOS_SQL}
        LEFT JOIN fornecedores f ON f.id = a.fornecedor_id
-      WHERE j.status = 'disponivel' AND j.data >= ? ORDER BY j.data, j.hora_inicio LIMIT 60`, hoje,
+      WHERE j.status = 'disponivel' AND j.data >= ? ${fsql} ORDER BY j.data, j.hora_inicio LIMIT 60`, hoje,
   );
-  res.render('rh/bloqueios', { titulo: 'Bloqueio de janelas', bloqueadas, proximas, todas: !!req.query.todas });
+  res.render('rh/bloqueios', { titulo: 'Bloqueio de janelas', bloqueadas, proximas, todas: !!req.query.todas, ff });
 });
 
 // ======================= Agendamentos =======================
@@ -269,19 +292,22 @@ function filtrosDaQuery(q) {
     status: STATUS_FILTRO.includes(q.status) ? q.status : '',
     protocolo: String(q.protocolo || '').trim(),
     minParticipantes: parseInt(q.minParticipantes, 10) || '',
+    filial: parseInt(q.filial, 10) || '',
   };
 }
 const semVazios = (f) => Object.fromEntries(Object.entries(f).filter(([, v]) => v !== '' && v != null));
 
 r.get('/agendamentos', (req, res) => {
   const f = filtrosDaQuery(req.query);
-  const lista = ags.listar({ ...semVazios(f), pendenteAnalise: req.query.analise === '1' });
-  res.render('rh/agendamentos', { titulo: 'Agendamentos', lista, f, categorias: config.categorias(), analise: req.query.analise === '1' });
+  const ff = filtroFilial(req, f.filial);
+  const lista = ags.listar({ ...semVazios(f), pendenteAnalise: req.query.analise === '1', filialIds: ff.escopo });
+  res.render('rh/agendamentos', { titulo: 'Agendamentos', lista, f, ff, categorias: config.categorias(), analise: req.query.analise === '1' });
 });
 
 function agendamentoRh(req, res) {
   const ag = ags.buscar(id(req));
   if (!ag) { naoEncontrado(res, 'Agendamento não encontrado.'); return null; }
+  if (!filiais.podeAcessar(req.user, ag.filial_id)) { semAcesso(res); return null; }
   return ag;
 }
 
@@ -353,9 +379,11 @@ r.get('/agendamentos/:id/reagendar', (req, res) => {
   const ag = agendamentoRh(req, res);
   if (!ag) return;
   const { ano, mes, dia } = mesDaQuery(req.query);
-  const cal = agenda.calendarioMes(ano, mes, { perfil: 'comprador', usuarioId: ag.comprador_id });
+  const ffR = filtroFilial(req);
+  const cal = agenda.calendarioMes(ano, mes, { perfil: 'comprador', usuarioId: ag.comprador_id, filialIds: ffR.ids });
+  cal.multi = ffR.ids.length > 1;
   res.render('comprador/agendar-data', {
-    titulo: `Reagendar ${ag.protocolo}`, cal, dia, janelasDia: dia ? agenda.janelasDisponiveisNoDia(dia) : [],
+    titulo: `Reagendar ${ag.protocolo}`, cal, dia, janelasDia: dia ? agenda.janelasDisponiveisNoDia(dia, ffR.ids) : [],
     fornecedor: fornecedores.obter(ag.fornecedor_id), reagendando: ag,
     acao: `/rh/agendamentos/${ag.id}/reagendar`, base: `/rh/agendamentos/${ag.id}/reagendar`,
   });
@@ -365,6 +393,8 @@ r.post('/agendamentos/:id/reagendar', (req, res) => {
   const ag = agendamentoRh(req, res);
   if (!ag) return;
   try {
+    const nova = agenda.janelaComAgendamento(parseInt(req.body.janela_id, 10));
+    if (nova && !filiais.podeAcessar(req.user, nova.filial_id)) throw new ags.RegraError('Você não tem acesso à filial desta janela.');
     const { novoId } = ags.reagendar({ agendamentoId: ag.id, usuario: req.user, novaJanelaId: parseInt(req.body.janela_id, 10) });
     const novo = ags.buscar(novoId);
     audit(req, 'agendamento_reagendado', 'agendamento', ag.id, { de: ag.protocolo, para: novo.protocolo, nova_data: novo.data, por: 'rh' });
@@ -412,9 +442,10 @@ r.post('/agendamentos/:id/analise', (req, res) => {
 // ======================= Controle de realização =======================
 r.get('/realizacao', (req, res) => {
   const hoje = U.isoDate();
-  const pendentes = ags.listar({ status: ['agendado', 'confirmado'], ate: hoje, ordem: 'asc' });
-  const registrados = ags.listar({ status: ['realizado', 'nao_compareceu'] }).slice(0, 30);
-  res.render('rh/realizacao', { titulo: 'Controle de realização', pendentes, registrados });
+  const ff = filtroFilial(req);
+  const pendentes = ags.listar({ status: ['agendado', 'confirmado'], ate: hoje, ordem: 'asc', filialIds: ff.escopo });
+  const registrados = ags.listar({ status: ['realizado', 'nao_compareceu'], filialIds: ff.escopo }).slice(0, 30);
+  res.render('rh/realizacao', { titulo: 'Controle de realização', pendentes, registrados, ff });
 });
 
 // ======================= Fornecedores =======================
@@ -562,7 +593,9 @@ r.get('/usuarios', (req, res) => {
 /** Perfis que o usuário logado pode atribuir: todos, se ele gerencia permissões; senão só o de comprador. */
 const perfisAtribuiveis = (req) => (req.user.permissoes.has('rh.permissoes') ? permissoes.listarPerfis() : [permissoes.perfilBase('comprador')]);
 
-r.get('/usuarios/novo', (req, res) => res.render('rh/usuario-novo', { titulo: 'Novo usuário', d: { perfil_id: permissoes.perfilBase('comprador').id }, erros: [], perfis: perfisAtribuiveis(req) }));
+r.get('/usuarios/novo', (req, res) => res.render('rh/usuario-novo', {
+  titulo: 'Novo usuário', d: { perfil_id: permissoes.perfilBase('comprador').id }, erros: [], perfis: perfisAtribuiveis(req), filiaisOpc: filiais.doUsuario(req.user), restrito: filiais.marcadas(req.user.id).length > 0,
+}));
 r.post('/usuarios/novo', (req, res) => {
   const d = Object.fromEntries(['nome', 'email', 'setor', 'cargo', 'matricula', 'telefone'].map((c) => [c, String(req.body[c] || '').trim()]));
   d.email = d.email.toLowerCase();
@@ -575,7 +608,11 @@ r.post('/usuarios/novo', (req, res) => {
   else if (get('SELECT 1 FROM usuarios WHERE email = ?', d.email)) erros.push('E-mail já cadastrado.');
   if (!d.setor || !d.cargo) erros.push('Informe setor e cargo.');
   if (!perfil) erros.push('Perfil inválido.');
-  if (erros.length) return res.status(400).render('rh/usuario-novo', { titulo: 'Novo usuário', d, erros, perfis });
+  const escolha = filiaisDoForm(req);
+  if (escolha.erro) erros.push(escolha.erro);
+  d.acesso_filiais = req.body.acesso_filiais;
+  d.filiais = [].concat(req.body.filiais || []).map(Number);
+  if (erros.length) return res.status(400).render('rh/usuario-novo', { titulo: 'Novo usuário', d, erros, perfis, filiaisOpc: filiais.doUsuario(req.user), restrito: filiais.marcadas(req.user.id).length > 0 });
   const temp = gerarSenhaTemporaria();
   const ins = run(
     `INSERT INTO usuarios (nome, email, setor, cargo, matricula, telefone, perfil, perfil_id, status, senha_hash, senha_temporaria, aprovado_em, aprovado_por)
@@ -583,6 +620,7 @@ r.post('/usuarios/novo', (req, res) => {
     d.nome, d.email, d.setor, d.cargo, d.matricula || null, d.telefone || null, perfil.area, perfil.id, bcrypt.hashSync(temp.senha, 10), req.user.id,
   );
   const uid = Number(ins.lastInsertRowid);
+  if (escolha.ids.length) filiais.definirDoUsuario(uid, escolha.ids);
   audit(req, 'usuario_criado', 'usuario', uid, { email: d.email, perfil: perfil.nome });
   emailAcessoLiberado(d, temp);
   req.flash('sucesso', `Usuário criado. As instruções de primeiro acesso foram enviadas por e-mail.${temp.individual ? ` Senha temporária: ${temp.senha}` : ''}`);
@@ -603,7 +641,32 @@ r.get('/usuarios/:id', (req, res) => {
   res.render('rh/usuario', {
     titulo: u.nome, u, lista, historico, ACOES, perfil, perfis: permissoes.listarPerfis(),
     grupos: permissoes.CATALOGO.filter((g) => g.area === perfil.area), doPerfil, excecoes, efetivas: permissoes.efetivas(u),
+    filiaisMarcadas: filiais.marcadas(u.id), filiaisOpc: filiais.doUsuario(req.user), restrito: filiais.marcadas(req.user.id).length > 0,
   });
+});
+
+/** Lê a escolha de filiais do formulário: [] = todas. Quem tem acesso restrito só pode marcar as próprias filiais. */
+function filiaisDoForm(req) {
+  const opc = filiais.doUsuario(req.user).map((f) => f.id);
+  const restrito = filiais.marcadas(req.user.id).length > 0;
+  if (req.body.acesso_filiais !== 'especificas') return restrito ? { erro: 'Seu acesso é restrito a algumas filiais. Marque as filiais deste usuário.' } : { ids: [] };
+  const ids = [...new Set([].concat(req.body.filiais || []).map(Number))].filter((x) => opc.includes(x));
+  if (!ids.length) return { erro: 'Marque ao menos uma filial.' };
+  return { ids };
+}
+
+r.post('/usuarios/:id/filiais', (req, res) => {
+  const u = get('SELECT * FROM usuarios WHERE id = ?', id(req));
+  if (!u) return naoEncontrado(res);
+  if (u.id === req.user.id) { req.flash('erro', 'Você não pode alterar as próprias filiais de acesso.'); return res.redirect(`/rh/usuarios/${u.id}`); }
+  const r2 = filiaisDoForm(req);
+  if (r2.erro) { req.flash('erro', r2.erro); return res.redirect(`/rh/usuarios/${u.id}#filiais`); }
+  const antes = filiais.marcadas(u.id);
+  filiais.definirDoUsuario(u.id, r2.ids);
+  const nomes = (ids) => (ids.length ? ids.map((x) => (filiais.obter(x) || {}).nome).join(', ') : 'Todas');
+  audit(req, 'usuario_filiais', 'usuario', u.id, { de: nomes(antes), para: nomes(r2.ids) });
+  req.flash('sucesso', 'Filiais de acesso atualizadas.');
+  res.redirect(`/rh/usuarios/${u.id}#filiais`);
 });
 
 r.post('/usuarios/:id/status', (req, res) => {
@@ -806,18 +869,19 @@ r.get('/relatorios', (req, res) => {
   const f = filtrosDaQuery(req.query);
   if (!f.de) f.de = U.isoDate(new Date(hoje.getFullYear(), hoje.getMonth() - 2, 1));
   if (!f.ate) f.ate = U.isoDate(new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0));
-  const lista = ags.listar({ ...semVazios(f) });
-  res.render('rh/relatorios', { titulo: 'Relatórios', f, lista, ind: indicadores.gerenciais(lista, f.de, f.ate), categorias: config.categorias(), qs: new URLSearchParams(semVazios(f)).toString() });
+  const ff = filtroFilial(req, f.filial);
+  const lista = ags.listar({ ...semVazios(f), filialIds: ff.escopo });
+  res.render('rh/relatorios', { titulo: 'Relatórios', f, ff, lista, ind: indicadores.gerenciais(lista, f.de, f.ate, ff.escopo), categorias: config.categorias(), qs: new URLSearchParams(semVazios(f)).toString() });
 });
 
 r.get('/relatorios.csv', (req, res) => {
   const f = filtrosDaQuery(req.query);
-  const lista = ags.listar({ ...semVazios(f) });
-  const cab = ['Protocolo', 'Status', 'Data', 'Dia da semana', 'Horário', 'Turmas', 'Fornecedor', 'Nome fantasia', 'CNPJ', 'Marca', 'Tema', 'Categoria',
+  const lista = ags.listar({ ...semVazios(f), filialIds: filtroFilial(req, f.filial).escopo });
+  const cab = ['Protocolo', 'Status', 'Filial', 'Data', 'Dia da semana', 'Horário', 'Turmas', 'Fornecedor', 'Nome fantasia', 'CNPJ', 'Marca', 'Tema', 'Categoria',
     'Comprador', 'Participantes (total)', 'Participantes por turma', 'Treinador', 'Agendado em', 'Cancelado em', 'Motivo cancelamento', 'Situação cancelamento'];
   const cel = (v) => { const s = String(v ?? ''); return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const linhas = lista.map((a) => [
-    a.protocolo, U.STATUS_AGENDAMENTO[a.status], U.dataBr(a.data), U.diaSemana(a.data), `${a.hora_inicio}-${a.hora_fim}`, a.qtd_turmas,
+    a.protocolo, U.STATUS_AGENDAMENTO[a.status], a.filial_nome, U.dataBr(a.data), U.diaSemana(a.data), `${a.hora_inicio}-${a.hora_fim}`, a.qtd_turmas,
     a.razao_social, a.nome_fantasia, U.formatCnpj(a.cnpj), a.marca || a.fornecedor_marca, a.tema, a.categoria, a.comprador_nome,
     a.total_participantes ?? '', a.participantes_lista ? a.participantes_lista.join('/') : '', a.treinador_realizado, U.dataBr(a.criado_em),
     U.dataBr(a.cancelado_em), a.motivo_cancelamento, a.cancelamento_situacao,
@@ -883,6 +947,50 @@ r.post('/configuracoes/informativo', (req, res) => {
   audit(req, 'informativo_alterado', 'informativo', Number(ins.lastInsertRowid));
   req.flash('sucesso', 'Nova versão do informativo salva. Ela vale para os próximos comprovantes; os já emitidos mantêm a versão original.');
   res.redirect('/rh/configuracoes/informativo');
+});
+
+// ---------- Filiais ----------
+function dadosFilial(body) {
+  return { nome: String(body.nome || '').trim(), cidade: String(body.cidade || '').trim(), endereco: String(body.endereco || '').trim() };
+}
+function errosFilial(d, idAtual = 0) {
+  const erros = [];
+  if (d.nome.length < 2) erros.push('Informe o nome da filial.');
+  else if (get('SELECT 1 FROM filiais WHERE nome = ? AND id <> ?', d.nome, idAtual)) erros.push('Já existe uma filial com esse nome.');
+  return erros;
+}
+r.get('/configuracoes/filiais', (req, res) => res.render('rh/filiais', { titulo: 'Filiais', lista: filiais.todas(), d: {}, erros: [] }));
+r.post('/configuracoes/filiais', (req, res) => {
+  const d = dadosFilial(req.body);
+  const erros = errosFilial(d);
+  if (erros.length) return res.status(400).render('rh/filiais', { titulo: 'Filiais', lista: filiais.todas(), d, erros });
+  const fid = Number(run('INSERT INTO filiais (nome, cidade, endereco) VALUES (?, ?, ?)', d.nome, d.cidade || null, d.endereco || null).lastInsertRowid);
+  audit(req, 'filial_criada', 'filial', fid, d);
+  req.flash('sucesso', `Filial "${d.nome}" cadastrada. Agora você já pode criar janelas para ela em Janelas → Disponibilidade.`);
+  res.redirect('/rh/configuracoes/filiais');
+});
+r.post('/configuracoes/filiais/:id', (req, res) => {
+  const f = filiais.obter(id(req));
+  if (!f) return naoEncontrado(res);
+  const d = dadosFilial(req.body);
+  const ativa = req.body.ativa === '1' ? 1 : 0;
+  const erros = errosFilial(d, f.id);
+  if (!ativa && f.ativa && !get('SELECT 1 FROM filiais WHERE ativa = 1 AND id <> ?', f.id)) erros.push('É preciso manter ao menos uma filial ativa.');
+  if (erros.length) { req.flash('erro', erros.join(' ')); return res.redirect('/rh/configuracoes/filiais'); }
+  run('UPDATE filiais SET nome = ?, cidade = ?, endereco = ?, ativa = ? WHERE id = ?', d.nome, d.cidade || null, d.endereco || null, ativa, f.id);
+  audit(req, 'filial_editada', 'filial', f.id, { antes: { nome: f.nome, cidade: f.cidade, endereco: f.endereco, ativa: f.ativa }, depois: { ...d, ativa } });
+  req.flash('sucesso', 'Filial atualizada. Os próximos comprovantes já usam os novos dados.');
+  res.redirect('/rh/configuracoes/filiais');
+});
+r.post('/configuracoes/filiais/:id/excluir', (req, res) => {
+  const f = filiais.todas().find((x) => x.id === id(req));
+  if (!f) return naoEncontrado(res);
+  if (f.janelas || f.usuarios) { req.flash('erro', 'Esta filial tem janelas ou usuários vinculados. Desative-a em vez de excluir.'); return res.redirect('/rh/configuracoes/filiais'); }
+  if (!get('SELECT 1 FROM filiais WHERE ativa = 1 AND id <> ?', f.id)) { req.flash('erro', 'É preciso manter ao menos uma filial ativa.'); return res.redirect('/rh/configuracoes/filiais'); }
+  run('DELETE FROM filiais WHERE id = ?', f.id);
+  audit(req, 'filial_excluida', 'filial', f.id, { nome: f.nome });
+  req.flash('sucesso', `Filial "${f.nome}" excluída.`);
+  res.redirect('/rh/configuracoes/filiais');
 });
 
 r.get('/configuracoes/feriados', (req, res) => {

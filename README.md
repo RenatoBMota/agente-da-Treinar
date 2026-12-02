@@ -81,8 +81,9 @@ Sem SMTP configurado, os e-mails ficam registrados como "simulado" em **Configur
 - Penalidades: automáticas, manuais e remoção com justificativa.
 - Usuários e solicitações de acesso, com redefinição de senha pelo RH.
 - **Perfis e permissões:** perfis personalizados (ex.: "RH – Consulta") com matriz de permissões por função e exceções individuais por usuário (conceder ou retirar). O perfil "RH – Administrador" é fixo e o sistema impede que fique sem ninguém capaz de gerenciar permissões.
-- Relatórios com filtros, indicadores gerenciais e exportação CSV (abre direto no Excel).
-- Configurações: parâmetros, informativo versionado, feriados e e-mails.
+- **Multifilial:** cadastro de filiais (nome, cidade, endereço) em Configurações → Filiais. Cada janela pertence a uma filial. Uma mesma disponibilidade pode ser criada em várias filiais de uma vez, e o mesmo horário em filiais diferentes não conflita. Com mais de uma filial, o calendário mostra "horário + nome fantasia do fornecedor" e a filial logo abaixo, e há um filtro por filial no calendário, nas listas, no dashboard e nos relatórios. Na tela do usuário, o RH define a quais filiais cada pessoa tem acesso (sem marcação = todas). Isso vale tanto para RH quanto para comprador, inclusive para os e-mails ao RH.
+- Relatórios com filtros, indicadores gerenciais (com gráfico por filial) e exportação CSV (abre direto no Excel).
+- Configurações: parâmetros, informativo versionado, filiais, feriados e e-mails.
 - Histórico de auditoria.
 
 **Comprador**
@@ -96,7 +97,7 @@ Sem SMTP configurado, os e-mails ficam registrados como "simulado" em **Configur
 
 **Comprovante PDF**
 - Protocolo, status, QR Code de consulta pública (sem dados pessoais) e histórico de versões com identificação das alterações.
-- O informativo usa marcadores (`{LISTA_TURMAS}`, `{QTD_TURMAS}`…). Assim, o documento sempre mostra os horários realmente cadastrados para aquele treinamento.
+- O comprovante mostra o local (filial e endereço). O informativo usa marcadores (`{LISTA_TURMAS}`, `{QTD_TURMAS}`, `{FILIAL}`, `{ENDERECO_FILIAL}`…). Assim, o documento sempre mostra os horários realmente cadastrados para aquele treinamento.
 
 **Automático** (rotina a cada 10 min)
 - Lembretes configuráveis (padrão 7d, 3d, 48h e 24h).

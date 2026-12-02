@@ -5,7 +5,8 @@
 <% if (!reag) { %><%- include('../partials/passos', { etapa: 2 }) %><% } else { %>
   <div class="alert alert-info">Escolha a nova data. Data atual: <strong><%= U.dataBr(reag.data) %></strong> (<%= U.hBr(reag.hora_inicio) %>–<%= U.hBr(reag.hora_fim) %>). O reagendamento gera um novo protocolo e um novo comprovante.</div>
 <% } %>
-<p class="muted">Fornecedor: <strong><%= fornecedor.razao_social %></strong> · CNPJ <%= U.formatCnpj(fornecedor.cnpj) %> <% if (!reag) { %>· <a href="<%= P %>/agendar">trocar</a><% } %></p>
+<div class="page-head"><p class="muted mt0">Fornecedor: <strong><%= fornecedor.razao_social %></strong> · CNPJ <%= U.formatCnpj(fornecedor.cnpj) %> <% if (!reag) { %>· <a href="<%= P %>/agendar">trocar</a><% } %></p>
+  <% if (locals.ff) { %><div class="actions"><%- include('../partials/filtro-filial', { ff, manter: { ano: locals.ano, mes: locals.mes } }) %></div><% } %></div>
 <div class="grid" style="grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);" id="grid-data">
   <div class="card"><%- include('../partials/calendario', { cal, base, dia, modo: 'selecao' }) %></div>
   <div class="card">
@@ -19,7 +20,7 @@
         <form method="post" action="<%= acao %>" class="janela-opcao">
           <%- include('../partials/csrf') %>
           <input type="hidden" name="janela_id" value="<%= j.id %>">
-          <div><strong><%= U.TURNOS[j.turno] %> · <%= U.hBr(j.hora_inicio) %>–<%= U.hBr(j.hora_fim) %></strong>
+          <div><% if (locals.multiFilial) { %><span class="tag-filial"><%= j.filial_nome %></span><% if (j.filial_cidade) { %> <span class="muted small"><%= j.filial_cidade %></span><% } %><br><% } %><strong><%= U.TURNOS[j.turno] %> · <%= U.hBr(j.hora_inicio) %>–<%= U.hBr(j.hora_fim) %></strong>
             <div class="turmas"><% j.turmas.forEach(t => { %><%= t.numero %>ª turma: <%= U.hBr(t.inicio) %>–<%= U.hBr(t.fim) %><br><% }) %>Capacidade: <%= j.capacidade %> participantes por turma</div></div>
           <button class="btn btn-sm"><%= reag ? 'Reagendar para este horário' : 'Selecionar' %></button>
         </form>

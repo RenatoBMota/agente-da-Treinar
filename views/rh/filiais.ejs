@@ -1,0 +1,35 @@
+<%- include('../partials/topo') %>
+<h1>Filiais</h1>
+<p class="muted">Cada janela de treinamento pertence a uma filial. O nome e o endereço aparecem no calendário, no comprovante e nos e-mails.</p>
+<%- include('../partials/erros') %>
+<div class="grid grid-2">
+  <form method="post" action="/rh/configuracoes/filiais" class="card">
+    <%- include('../partials/csrf') %>
+    <h2>Nova filial</h2>
+    <div class="field"><label class="req" for="nome">Nome</label><input type="text" id="nome" name="nome" value="<%= d.nome || '' %>" maxlength="60" placeholder="Ex.: Campinas – Centro" required></div>
+    <div class="field"><label for="cidade">Cidade/UF</label><input type="text" id="cidade" name="cidade" value="<%= d.cidade || '' %>" maxlength="80" placeholder="Ex.: Campinas/SP"></div>
+    <div class="field"><label for="endereco">Endereço do treinamento</label><input type="text" id="endereco" name="endereco" value="<%= d.endereco || '' %>" maxlength="200" placeholder="Rua, número, bairro – sala/auditório"></div>
+    <button class="btn">Adicionar filial</button>
+  </form>
+  <div class="card">
+    <h2>Filiais cadastradas</h2>
+    <% lista.forEach(f => { %>
+      <details class="acao">
+        <summary><%= f.nome %> <span class="muted small">· <%= f.cidade || 'sem cidade' %> · <%= f.janelas %> janela(s)<%= f.ativa ? '' : ' · ' %></span><% if (!f.ativa) { %><span class="badge s-encerrada">inativa</span><% } %></summary>
+        <form method="post" action="/rh/configuracoes/filiais/<%= f.id %>">
+          <%- include('../partials/csrf') %>
+          <div class="field"><label for="nome-<%= f.id %>">Nome</label><input type="text" id="nome-<%= f.id %>" name="nome" value="<%= f.nome %>" maxlength="60" required></div>
+          <div class="field"><label for="cidade-<%= f.id %>">Cidade/UF</label><input type="text" id="cidade-<%= f.id %>" name="cidade" value="<%= f.cidade || '' %>" maxlength="80"></div>
+          <div class="field"><label for="end-<%= f.id %>">Endereço</label><input type="text" id="end-<%= f.id %>" name="endereco" value="<%= f.endereco || '' %>" maxlength="200"></div>
+          <label class="check mb"><input type="checkbox" name="ativa" value="1" <%= f.ativa ? 'checked' : '' %>> Filial ativa (aparece para cadastro e agendamento)</label>
+          <button class="btn btn-sm">Salvar</button>
+        </form>
+        <% if (!f.janelas && !f.usuarios) { %>
+        <form method="post" action="/rh/configuracoes/filiais/<%= f.id %>/excluir" class="mt" data-confirm="Excluir a filial &quot;<%= f.nome %>&quot;?">
+          <%- include('../partials/csrf') %><button class="btn btn-sm btn-perigo">Excluir</button></form>
+        <% } else { %><p class="small muted mt">Filiais com janelas ou usuários vinculados não podem ser excluídas. Desative para ocultá-las.</p><% } %>
+      </details>
+    <% }) %>
+  </div>
+</div>
+<%- include('../partials/rodape') %>

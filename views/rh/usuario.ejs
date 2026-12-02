@@ -5,6 +5,7 @@
     <h2>Dados</h2>
     <dl class="info">
       <dt>Perfil</dt><dd><%= perfil.nome %> <span class="muted small">(área <%= u.perfil === 'rh' ? 'RH' : 'Comprador' %>)</span></dd>
+      <% if (multiFilial || filiaisMarcadas.length) { %><dt>Filiais</dt><dd><%= filiaisMarcadas.length ? filiaisMarcadas.map(x => (filiaisOpc.find(f => f.id === x) || { nome: '#' + x }).nome).join(', ') : 'Todas' %></dd><% } %>
       <dt>Setor / cargo</dt><dd><%= u.setor %> / <%= u.cargo %></dd>
       <dt>Matrícula</dt><dd><%= u.matricula || '-' %></dd>
       <dt>Telefone</dt><dd><%= u.telefone || '-' %></dd>
@@ -46,6 +47,17 @@
     <ul class="timeline"><% historico.forEach(h => { %><li><%= ACOES[h.acao] || h.acao %> · <%= U.dataBr(h.em) %> <span class="muted small">(<%= h.usuario_nome || 'Sistema' %>)</span></li><% }) %><% if (!historico.length) { %><li class="muted">Sem registros.</li><% } %></ul>
   </div>
 </div>
+<% if (multiFilial || filiaisMarcadas.length) { %>
+<div class="card" id="filiais">
+  <h2>Filiais de acesso</h2>
+  <p class="muted small mt0"><%= u.perfil === 'rh' ? 'O usuário só vê e administra janelas, agendamentos e relatórios destas filiais.' : 'O comprador só vê e agenda janelas destas filiais.' %></p>
+  <form method="post" action="/rh/usuarios/<%= u.id %>/filiais">
+    <%- include('../partials/csrf') %>
+    <%- include('../partials/campo-filiais', { filiaisOpc, marcadas: filiaisMarcadas, restrito, desabilitado: u.id === user.id }) %>
+    <% if (u.id === user.id) { %><p class="muted small">Você não pode alterar as próprias filiais de acesso.</p><% } else { %><button class="btn btn-sm">Salvar filiais</button><% } %>
+  </form>
+</div>
+<% } %>
 <% if (pode('rh.permissoes')) { %>
 <div class="card" id="permissoes">
   <div class="card-title"><h2>Permissões</h2><a class="small" href="/rh/perfis">Editar o perfil "<%= perfil.nome %>"</a></div>

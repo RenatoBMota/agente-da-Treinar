@@ -1,0 +1,12 @@
+<% /* ff: resultado de filiais.filtro; manter: { nome: valor } a preservar na URL */ const manter = locals.manter || {}; %>
+<% if (ff.filiais.length > 1) { %>
+<form method="get" class="filtro-filial" data-auto-submit>
+  <% Object.entries(manter).forEach(([k, v]) => { if (v !== '' && v != null) { %><input type="hidden" name="<%= k %>" value="<%= v %>"><% } }) %>
+  <label for="filtro-filial">Filial</label>
+  <select id="filtro-filial" name="filial">
+    <option value="">Todas as filiais</option>
+    <% ff.filiais.forEach(f => { %><option value="<%= f.id %>" <%= ff.valor === f.id ? 'selected' : '' %>><%= f.nome %></option><% }) %>
+  </select>
+  <noscript><button class="btn btn-sm btn-sec">Filtrar</button></noscript>
+</form>
+<% } %>

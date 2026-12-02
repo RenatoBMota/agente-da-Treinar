@@ -8,11 +8,13 @@ const { BASE_URL } = require('./email');
 
 function dadosAgendamento(id) {
   return get(
-    `SELECT a.*, j.data, j.turno, j.hora_inicio, j.hora_fim, j.duracao_min, j.intervalo_min, j.qtd_turmas, j.capacidade,
+    `SELECT a.*, j.data, j.turno, j.hora_inicio, j.hora_fim, j.duracao_min, j.intervalo_min, j.qtd_turmas, j.capacidade, j.filial_id,
+            fl.nome AS filial_nome, fl.cidade AS filial_cidade, fl.endereco AS filial_endereco,
             f.razao_social, f.nome_fantasia, f.cnpj, f.email AS fornecedor_email, f.representante, f.treinador, f.telefone AS fornecedor_telefone, f.marca AS fornecedor_marca,
             u.nome AS comprador_nome, u.email AS comprador_email, u.telefone AS comprador_telefone
        FROM agendamentos a
        JOIN janelas j ON j.id = a.janela_id
+       LEFT JOIN filiais fl ON fl.id = j.filial_id
        JOIN fornecedores f ON f.id = a.fornecedor_id
        JOIN usuarios u ON u.id = a.comprador_id
       WHERE a.id = ?`, id,
@@ -28,6 +30,8 @@ function renderInformativo(texto, ag) {
     .replaceAll('{QTD_TURMAS}', `${U.extenso(ag.qtd_turmas)} (${ag.qtd_turmas})`)
     .replaceAll('{LISTA_TURMAS}', listaTxt)
     .replaceAll('{CAPACIDADE}', String(ag.capacidade))
+    .replaceAll('{FILIAL}', ag.filial_nome || '')
+    .replaceAll('{ENDERECO_FILIAL}', [ag.filial_endereco, ag.filial_cidade].filter(Boolean).join(' – ') || ag.filial_nome || '')
     .replaceAll('{ANTECEDENCIA_HORAS}', String(config.getInt('cancel_antecedencia_horas')))
     .replaceAll('{PENALIDADE_MESES}', String(config.getInt('penalidade_meses')));
 }
@@ -42,6 +46,7 @@ function montarSnapshot(ag, informativo) {
     tema: ag.tema,
     categoria: ag.categoria,
     marca: ag.marca || ag.fornecedor_marca || '',
+    filial: ag.filial_nome ? { nome: ag.filial_nome, endereco: [ag.filial_endereco, ag.filial_cidade].filter(Boolean).join(' – ') } : null,
     data: ag.data,
     dia_semana: U.diaSemana(ag.data),
     turmas: U.turmasDaJanela(ag),
@@ -60,7 +65,7 @@ function montarSnapshot(ag, informativo) {
 }
 
 const CAMPOS_COMPARADOS = {
-  status_label: 'Status', tema: 'Tema', categoria: 'Categoria', data: 'Data',
+  status_label: 'Status', tema: 'Tema', categoria: 'Categoria', data: 'Data', 'filial.nome': 'Filial',
   'fornecedor.razao_social': 'Razão social', 'fornecedor.cnpj': 'CNPJ', 'comprador.nome': 'Comprador',
   horarios: 'Horários', informativo: 'Informativo',
 };
@@ -153,6 +158,7 @@ async function gerarPdf(comprovanteRow) {
   linha('Tema do treinamento', s.tema);
   linha('Categoria', s.categoria);
   if (s.marca) linha('Marca', s.marca);
+  if (s.filial) linha('Local (filial)', [s.filial.nome, s.filial.endereco].filter(Boolean).join(' – '));
   linha('Data', `${U.dataBr(s.data)} (${s.dia_semana})`);
   linha('Horários', s.turmas.map((t) => `${t.numero}ª turma: ${U.hBr(t.inicio)} às ${U.hBr(t.fim)}`).join('   |   '));
   linha('Quantidade de turmas', String(s.qtd_turmas));

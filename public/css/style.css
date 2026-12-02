@@ -239,3 +239,13 @@ iframe.email { width: 100%; height: 520px; border: 1px solid var(--borda); borde
 .abas a { flex: none; padding: 10px 14px; color: var(--suave); text-decoration: none; font-weight: 600; font-size: .9rem; border-bottom: 3px solid transparent; margin-bottom: -1px; white-space: nowrap; }
 .abas a:hover { color: var(--primaria); }
 .abas a.ativa { color: var(--primaria); border-bottom-color: var(--primaria); }
+
+/* Filtro de filial */
+.filtro-filial { display: flex; align-items: center; gap: 8px; margin: 0; }
+.filtro-filial label { font-weight: 600; font-size: .85rem; color: var(--suave); margin: 0; }
+.filtro-filial select { min-width: 180px; }
+.chip:has(.filial) { max-height: none; }
+.chip:has(.filial) .t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.chip .filial { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip .filial { opacity: .85; font-size: .65rem; }
+.tag-filial { display: inline-block; font-size: .72rem; font-weight: 700; padding: 1px 7px; border-radius: 4px; background: var(--primaria-clara); color: var(--primaria); white-space: nowrap; }

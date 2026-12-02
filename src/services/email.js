@@ -66,9 +66,14 @@ function enviarAsync(msg) {
   enviar(msg).catch((e) => console.error('[email]', e));
 }
 
-function emailsRh() {
+/** E-mails do RH. Com filialId, só os usuários do RH com acesso àquela filial (além dos e-mails extras). */
+function emailsRh(filialId = null) {
   const extra = String(config.getParam('rh_email_notificacoes') || '').split(/[,;\s]+/).filter(Boolean);
-  const rh = all("SELECT email FROM usuarios WHERE perfil = 'rh' AND status = 'aprovado'").map((r) => r.email);
+  const rh = all(
+    `SELECT email FROM usuarios u WHERE perfil = 'rh' AND status = 'aprovado'
+       AND (? IS NULL OR NOT EXISTS (SELECT 1 FROM usuario_filiais x WHERE x.usuario_id = u.id)
+            OR EXISTS (SELECT 1 FROM usuario_filiais x WHERE x.usuario_id = u.id AND x.filial_id = ?))`, filialId, filialId,
+  ).map((r) => r.email);
   return [...new Set([...extra, ...rh])];
 }
 

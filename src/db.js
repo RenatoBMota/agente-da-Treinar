@@ -64,6 +64,15 @@ CREATE TABLE IF NOT EXISTS feriados (
   descricao TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS filiais (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  nome TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  cidade TEXT,
+  endereco TEXT,
+  ativa INTEGER NOT NULL DEFAULT 1,
+  criado_em TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
 CREATE TABLE IF NOT EXISTS janelas (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   data TEXT NOT NULL,
@@ -214,6 +223,13 @@ CREATE TABLE IF NOT EXISTS usuario_permissoes (
   PRIMARY KEY (usuario_id, permissao)
 );
 
+-- Filiais que o usuário pode acessar. Sem nenhuma linha = todas as filiais.
+CREATE TABLE IF NOT EXISTS usuario_filiais (
+  usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
+  filial_id INTEGER NOT NULL REFERENCES filiais(id),
+  PRIMARY KEY (usuario_id, filial_id)
+);
+
 CREATE TABLE IF NOT EXISTS sessoes (
   sid TEXT PRIMARY KEY,
   dados TEXT NOT NULL,
@@ -224,6 +240,11 @@ CREATE TABLE IF NOT EXISTS sessoes (
 // Migrações de bancos criados por versões anteriores
 const colunas = (t) => db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name);
 if (!colunas('usuarios').includes('perfil_id')) db.exec('ALTER TABLE usuarios ADD COLUMN perfil_id INTEGER REFERENCES perfis(id)');
+if (!colunas('janelas').includes('filial_id')) db.exec('ALTER TABLE janelas ADD COLUMN filial_id INTEGER REFERENCES filiais(id)');
+// Toda instalação tem ao menos uma filial; janelas antigas passam a pertencer a ela
+if (!db.prepare('SELECT 1 FROM filiais LIMIT 1').get()) db.exec("INSERT INTO filiais (nome) VALUES ('Matriz')");
+db.exec('UPDATE janelas SET filial_id = (SELECT MIN(id) FROM filiais) WHERE filial_id IS NULL');
+db.exec('CREATE INDEX IF NOT EXISTS ix_janelas_filial_data ON janelas(filial_id, data)');
 
 /** Executa fn dentro de uma transação IMMEDIATE (trava de escrita), com rollback em caso de erro. */
 function tx(fn) {

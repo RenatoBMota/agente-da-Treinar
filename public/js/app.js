@@ -51,3 +51,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const ativa = document.querySelector('.abas a.ativa');
   if (ativa) { const nav = ativa.parentElement; nav.scrollLeft = ativa.offsetLeft - (nav.clientWidth - ativa.offsetWidth) / 2; }
 })();
+
+// Filtros que se aplicam ao trocar a opção (ex.: filial)
+document.querySelectorAll('form[data-auto-submit] select').forEach((s) => s.addEventListener('change', () => s.form.submit()));

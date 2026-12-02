@@ -41,7 +41,7 @@ function janelaEm(horas) {
   const p = { modo: 'unica', data: U.isoDate(d), turno: 'tarde', hora_inicio: hora, duracao: 30, intervalo: 0, qtd_turmas: 1, capacidade: 15, status: 'disponivel', pular_feriados: true };
   p.hora_fim = U.horaFim(p.hora_inicio, p.duracao, p.intervalo, p.qtd_turmas);
   // força criação mesmo com sobreposição de testes anteriores
-  return Number(run(`INSERT INTO janelas (data, turno, hora_inicio, hora_fim, duracao_min, intervalo_min, qtd_turmas, capacidade) VALUES (?, 'tarde', ?, ?, 30, 0, 1, 15)`,
+  return Number(run(`INSERT INTO janelas (filial_id, data, turno, hora_inicio, hora_fim, duracao_min, intervalo_min, qtd_turmas, capacidade) VALUES (1, ?, 'tarde', ?, ?, 30, 0, 1, 15)`,
     p.data, p.hora_inicio, p.hora_fim).lastInsertRowid);
 }
 const dados = { tema: 'Tema', categoria: 'Outros', descricao: 'd', objetivo: 'o', conteudo: 'c' };
@@ -62,6 +62,7 @@ test('cadastro recorrente: gera prévia respeitando feriados, conflitos e datas 
   const base = U.addDays(U.isoDate(), 30);
   run("INSERT INTO feriados (data, descricao) VALUES (?, 'Feriado teste')", U.addDays(base, 7));
   const { erros, p } = agenda.normalizarParametros({
+    filiais: ['1'],
     modo: 'recorrente', data_inicio: base, data_fim: U.addDays(base, 20), dias: [String(U.parseDate(base).getDay())],
     turno: 'tarde', hora_inicio: '15:30', duracao: '60', intervalo: '10', qtd_turmas: '2', capacidade: '15',
   });
@@ -166,7 +167,7 @@ test('penalidade é liberada automaticamente ao fim do prazo', () => {
 
 test('comprovante: informativo usa os horários efetivos e preserva a versão', async () => {
   const f = novoFornecedor();
-  const j = Number(run(`INSERT INTO janelas (data, turno, hora_inicio, hora_fim, duracao_min, intervalo_min, qtd_turmas, capacidade) VALUES (?, 'tarde', '14:00', '16:10', 60, 10, 2, 12)`,
+  const j = Number(run(`INSERT INTO janelas (filial_id, data, turno, hora_inicio, hora_fim, duracao_min, intervalo_min, qtd_turmas, capacidade) VALUES (1, ?, 'tarde', '14:00', '16:10', 60, 10, 2, 12)`,
     U.addDays(U.isoDate(), 40)).lastInsertRowid);
   const id = ags.criar({ compradorId: comprador.id, fornecedorId: f, janelaId: j, dados });
   const snap = JSON.parse(comprovante.versao(id).snapshot);

@@ -1,9 +1,9 @@
 <%- include('../partials/topo') %>
 <div class="page-head">
   <div><h1>Calendário de treinamentos</h1><p class="muted mt0">Datas disponibilizadas pelo RH. Clique em um horário livre para agendar.</p></div>
-  <div class="actions"><a class="btn" href="/app/agendar?novo=1">+ NOVO AGENDAMENTO</a></div>
+  <div class="actions"><%- include('../partials/filtro-filial', { ff, manter: { ano, mes } }) %><% if (pode('app.agendar')) { %><a class="btn" href="/app/agendar?novo=1">+ NOVO AGENDAMENTO</a><% } %></div>
 </div>
-<div class="card"><%- include('../partials/calendario', { cal, base: '/app/calendario', dia, modo: 'comprador' }) %></div>
+<div class="card"><%- include('../partials/calendario', { cal, base, dia, modo: 'comprador' }) %></div>
 <% if (dia) { %>
 <div class="card">
   <h2><%= U.dataBr(dia) %> · <%= U.diaSemana(dia) %></h2>

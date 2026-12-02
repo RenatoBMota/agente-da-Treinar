@@ -5,6 +5,7 @@ const { get, run, all } = require('./db');
 const U = require('./util');
 const config = require('./services/config');
 const permissoes = require('./services/permissoes');
+const filiais = require('./services/filiais');
 
 /** Armazena as sessões no próprio SQLite (sobrevivem a reinícios do servidor). */
 class SqliteStore extends session.Store {
@@ -78,6 +79,7 @@ function carregarUsuario(req, res, next) {
   }
   res.locals.user = req.user;
   res.locals.menu = req.user ? permissoes.montarMenu(req.user, req.user.permissoes, req.path) : { grupos: [], abas: null };
+  res.locals.multiFilial = filiais.ativas().length > 1;
   res.locals.pode = (chave) => !!(req.user && req.user.permissoes.has(chave));
   res.locals.U = U;
   res.locals.path = req.path;
