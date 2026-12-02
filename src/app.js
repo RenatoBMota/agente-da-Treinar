@@ -5,6 +5,12 @@ const mw = require('./middleware');
 const { get } = require('./db');
 const U = require('./util');
 
+// Versão dos arquivos estáticos: muda sempre que o CSS/JS muda, para o navegador não usar cópia antiga
+const ESTATICOS = path.join(__dirname, '..', 'public');
+const VERSAO = require('node:crypto').createHash('sha1')
+  .update(['css/style.css', 'js/app.js'].map((f) => require('node:fs').readFileSync(path.join(ESTATICOS, f))).join(''))
+  .digest('hex').slice(0, 10);
+
 function criarApp() {
   const app = express();
   app.set('view engine', 'ejs');
@@ -13,9 +19,10 @@ function criarApp() {
   app.disable('x-powered-by');
 
   app.use(mw.seguranca);
+  app.use((req, res, next) => { res.locals.v = VERSAO; next(); });
   // Verificação de saúde (usada pelo Docker)
   app.get('/saude', (req, res) => res.type('text').send('ok'));
-  app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
+  app.use('/static', express.static(ESTATICOS, { maxAge: '30d' }));
   app.use(express.urlencoded({ extended: true, limit: '200kb' }));
   app.use(mw.sessao());
   app.use(mw.carregarUsuario);
