@@ -2,6 +2,7 @@
 <h1>Recuperar senha</h1>
 <% if (enviado) { %>
   <div class="alert alert-sucesso">Se o e-mail estiver cadastrado e ativo, você receberá um link individual para definir uma nova senha. O link tem prazo de validade e só pode ser usado uma vez.</div>
+  <p class="muted small">Não chegou em alguns minutos? Confira a caixa de spam ou procure o RH, que pode redefinir sua senha.</p>
 <% } else { %>
   <p class="muted">Informe o e-mail cadastrado para receber o link de recuperação.</p>
   <form method="post" action="/esqueci-senha">

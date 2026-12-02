@@ -12,7 +12,9 @@
     <div class="field"><label class="req" for="cargo">Cargo</label><input type="text" id="cargo" name="cargo" value="<%= d.cargo || '' %>"></div>
     <div class="field"><label for="matricula">Matrícula</label><input type="text" id="matricula" name="matricula" value="<%= d.matricula || '' %>"></div>
     <div class="field"><label for="telefone">Telefone</label><input type="tel" id="telefone" name="telefone" value="<%= d.telefone || '' %>"></div>
-    <div class="field"><label class="req" for="perfil">Perfil</label><select id="perfil" name="perfil"><option value="comprador" <%= d.perfil === 'comprador' ? 'selected' : '' %>>Comprador</option><option value="rh" <%= d.perfil === 'rh' ? 'selected' : '' %>>RH – Administrador</option></select></div>
+    <div class="field"><label class="req" for="perfil_id">Perfil</label><select id="perfil_id" name="perfil_id">
+      <% perfis.forEach(p => { %><option value="<%= p.id %>" <%= d.perfil_id === p.id ? 'selected' : '' %>><%= p.nome %><%= p.area === 'rh' ? ' (área RH)' : '' %></option><% }) %>
+    </select><% if (perfis.length === 1) { %><span class="hint">Somente quem gerencia permissões pode criar usuários com outros perfis.</span><% } %></div>
   </div>
   <div style="display:flex;gap:8px;justify-content:flex-end"><a class="btn btn-sec" href="/rh/usuarios">Cancelar</a><button class="btn">Criar usuário</button></div>
 </form>

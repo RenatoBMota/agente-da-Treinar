@@ -48,6 +48,12 @@ const ACOES = {
   feriado_criado: 'Feriado cadastrado',
   feriado_excluido: 'Feriado excluído',
   relatorio_exportado: 'Relatório exportado',
+  senha_redefinida_rh: 'Senha redefinida pelo RH',
+  permissoes_usuario: 'Permissões do usuário alteradas',
+  permissoes_perfil: 'Permissões de perfil alteradas',
+  perfil_criado: 'Perfil criado',
+  perfil_editado: 'Perfil editado',
+  perfil_excluido: 'Perfil excluído',
 };
 
 module.exports = { audit, ACOES };

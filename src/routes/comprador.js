@@ -11,8 +11,18 @@ const comprovante = require('../services/comprovante');
 const notificacoes = require('../services/notificacoes');
 const { audit } = require('../services/auditoria');
 const { enviarPdf, mesDaQuery } = require('./compartilhado');
+const { permissaoPorRota } = require('../middleware');
 
 const r = express.Router();
+
+/** Permissões das funções do comprador (o restante fica sempre liberado). */
+r.use(permissaoPorRota((metodo, caminho) => {
+  const [a, b, c] = caminho.split('/').filter(Boolean);
+  if (a === 'agendar') return 'app.agendar';
+  if (a === 'agendamentos' && ['cancelar', 'reagendar'].includes(c)) return 'app.cancelar';
+  if (a === 'fornecedores' && (b === 'novo' || c === 'editar')) return 'app.fornecedores';
+  return null;
+}));
 
 function meuAgendamento(req, res) {
   const ag = ags.buscar(parseInt(req.params.id, 10));
@@ -162,8 +172,8 @@ r.get('/agendamentos/:id', (req, res) => {
   res.render('agendamento', {
     titulo: `Agendamento ${ag.protocolo}`, ag, turmas: U.turmasDaJanela(ag), versoes: comprovante.versoes(ag.id),
     base: `/app/agendamentos/${ag.id}`, voltar: '/app/agendamentos',
-    podeCancelar: U.STATUS_ATIVOS.includes(ag.status) && horas > 0,
-    podeReagendar: U.STATUS_ATIVOS.includes(ag.status) && horas >= antecedencia,
+    podeCancelar: U.STATUS_ATIVOS.includes(ag.status) && horas > 0 && req.user.permissoes.has('app.cancelar'),
+    podeReagendar: U.STATUS_ATIVOS.includes(ag.status) && horas >= antecedencia && req.user.permissoes.has('app.cancelar'),
     classificacao: U.STATUS_ATIVOS.includes(ag.status) && horas > 0 ? ags.classificarCancelamento(ag) : null,
     antecedencia, mesesPenalidade: config.getInt('penalidade_meses'), foraPrazoAuto: config.getParam('penalidade_fora_prazo') === 'automatica',
     penalidade: penalidades.ativaPorCnpj(ag.cnpj), relacionados: relacionados(ag),

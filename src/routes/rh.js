@@ -15,15 +15,55 @@ const indicadores = require('../services/indicadores');
 const email = require('../services/email');
 const { audit, ACOES } = require('../services/auditoria');
 const { enviarPdf, mesDaQuery, reemitir } = require('./compartilhado');
-const { encerrarSessoes } = require('../middleware');
+const { encerrarSessoes, permissaoPorRota } = require('../middleware');
+const permissoes = require('../services/permissoes');
 
 const r = express.Router();
+
+/** Qual permissão cada rota do RH exige (null = liberada; '__negado' = rota desconhecida). */
+function permissaoDaRota(metodo, caminho) {
+  const [a, , c] = caminho.split('/').filter(Boolean);
+  switch (a) {
+    case undefined: return null; // dashboard: redireciona se o usuário não puder vê-lo
+    case 'calendario': return 'rh.calendario';
+    case 'disponibilidade': return 'rh.disponibilidade';
+    case 'janelas':
+      if (!c) return ['rh.calendario', 'rh.disponibilidade', 'rh.bloqueios'];
+      return ['bloquear', 'desbloquear'].includes(c) ? 'rh.bloqueios' : 'rh.disponibilidade';
+    case 'bloqueios': return 'rh.bloqueios';
+    case 'agendamentos':
+      if (c === 'realizacao') return 'rh.realizacao';
+      if (c === 'analise') return 'rh.penalidades';
+      if (metodo === 'GET' && c !== 'reagendar') return ['rh.agendamentos.ver', 'rh.realizacao', 'rh.penalidades'];
+      return 'rh.agendamentos.gerenciar';
+    case 'realizacao': return 'rh.realizacao';
+    case 'fornecedores':
+      if (c === 'penalidade') return 'rh.penalidades';
+      return c === 'editar' ? 'rh.fornecedores.editar' : ['rh.fornecedores.ver', 'rh.penalidades'];
+    case 'penalidades': return 'rh.penalidades';
+    case 'solicitacoes': return 'rh.solicitacoes';
+    case 'usuarios': return ['permissoes', 'perfil'].includes(c) ? 'rh.permissoes' : 'rh.usuarios';
+    case 'perfis': return 'rh.permissoes';
+    case 'relatorios': case 'relatorios.csv': return 'rh.relatorios';
+    case 'configuracoes': return 'rh.configuracoes';
+    case 'auditoria': return 'rh.auditoria';
+    default: return '__negado';
+  }
+}
+r.use(permissaoPorRota(permissaoDaRota));
 const esc = email.esc;
 const naoEncontrado = (res, msg = 'Registro não encontrado.') => res.status(404).render('erro', { titulo: 'Não encontrado', mensagem: msg });
 const id = (req) => parseInt(req.params.id, 10);
 
 // ======================= Dashboard =======================
-r.get('/', (req, res) => res.render('rh/dashboard', { titulo: 'Dashboard', k: indicadores.dashboard() }));
+r.get('/', (req, res) => {
+  if (!req.user.permissoes.has('rh.dashboard')) {
+    const destino = permissoes.primeiraPagina(req.user, req.user.permissoes);
+    if (destino && destino !== '/rh') return res.redirect(destino);
+    return res.status(403).render('erro', { titulo: 'Sem permissões', mensagem: 'Seu perfil ainda não tem nenhuma função liberada. Procure o administrador do RH.' });
+  }
+  res.render('rh/dashboard', { titulo: 'Dashboard', k: indicadores.dashboard() });
+});
 
 // ======================= Calendário =======================
 r.get('/calendario', (req, res) => {
@@ -251,8 +291,9 @@ r.get('/agendamentos/:id', (req, res) => {
   res.render('agendamento', {
     titulo: `Agendamento ${ag.protocolo}`, ag, turmas: U.turmasDaJanela(ag), versoes: comprovante.versoes(ag.id),
     base: `/rh/agendamentos/${ag.id}`, voltar: '/rh/agendamentos', historico, ACOES,
-    podeCancelar: U.STATUS_ATIVOS.includes(ag.status), podeReagendar: U.STATUS_ATIVOS.includes(ag.status),
-    podeRealizacao: ['agendado', 'confirmado', 'realizado', 'nao_compareceu'].includes(ag.status) && ag.data <= U.isoDate(),
+    podeCancelar: U.STATUS_ATIVOS.includes(ag.status) && req.user.permissoes.has('rh.agendamentos.gerenciar'),
+    podeReagendar: U.STATUS_ATIVOS.includes(ag.status) && req.user.permissoes.has('rh.agendamentos.gerenciar'),
+    podeRealizacao: ['agendado', 'confirmado', 'realizado', 'nao_compareceu'].includes(ag.status) && ag.data <= U.isoDate() && req.user.permissoes.has('rh.realizacao'),
     penalidade: penalidades.ativaPorCnpj(ag.cnpj),
     penalidadesDoAgendamento: all('SELECT * FROM penalidades WHERE agendamento_id = ?', ag.id),
     relacionados: {
@@ -475,8 +516,8 @@ r.post('/solicitacoes/:id/aprovar', (req, res) => {
   const u = get('SELECT * FROM usuarios WHERE id = ?', id(req));
   if (!u || !['pendente', 'recusado'].includes(u.status)) { req.flash('erro', 'Solicitação inválida.'); return res.redirect('/rh/solicitacoes'); }
   const temp = gerarSenhaTemporaria();
-  run("UPDATE usuarios SET status = 'aprovado', senha_hash = ?, senha_temporaria = 1, aprovado_em = datetime('now','localtime'), aprovado_por = ?, justificativa = NULL WHERE id = ?",
-    bcrypt.hashSync(temp.senha, 10), req.user.id, u.id);
+  run("UPDATE usuarios SET status = 'aprovado', perfil = 'comprador', perfil_id = COALESCE(perfil_id, ?), senha_hash = ?, senha_temporaria = 1, aprovado_em = datetime('now','localtime'), aprovado_por = ?, justificativa = NULL WHERE id = ?",
+    permissoes.perfilBase('comprador').id, bcrypt.hashSync(temp.senha, 10), req.user.id, u.id);
   audit(req, 'usuario_aprovado', 'usuario', u.id, { email: u.email });
   emailAcessoLiberado(u, temp);
   req.flash('sucesso', `Acesso de ${u.nome} aprovado. As instruções de primeiro acesso foram enviadas por e-mail.`);
@@ -499,39 +540,48 @@ r.post('/solicitacoes/:id/recusar', (req, res) => {
 
 // ======================= Usuários =======================
 r.get('/usuarios', (req, res) => {
-  const f = { q: String(req.query.q || '').trim(), setor: String(req.query.setor || '').trim(), status: req.query.status || '', perfil: req.query.perfil || '' };
+  const f = { q: String(req.query.q || '').trim(), setor: String(req.query.setor || '').trim(), status: req.query.status || '', perfil: parseInt(req.query.perfil, 10) || '' };
   const where = [];
   const p = [];
-  if (f.q) { where.push('(nome LIKE ? OR email LIKE ?)'); p.push(`%${f.q}%`, `%${f.q}%`); }
-  if (f.setor) { where.push('setor = ?'); p.push(f.setor); }
-  if (['pendente', 'aprovado', 'recusado', 'bloqueado'].includes(f.status)) { where.push('status = ?'); p.push(f.status); }
-  if (['rh', 'comprador'].includes(f.perfil)) { where.push('perfil = ?'); p.push(f.perfil); }
-  const lista = all(`SELECT * FROM usuarios ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY nome`, ...p);
+  if (f.q) { where.push('(u.nome LIKE ? OR u.email LIKE ?)'); p.push(`%${f.q}%`, `%${f.q}%`); }
+  if (f.setor) { where.push('u.setor = ?'); p.push(f.setor); }
+  if (['pendente', 'aprovado', 'recusado', 'bloqueado'].includes(f.status)) { where.push('u.status = ?'); p.push(f.status); }
+  if (f.perfil) { where.push('u.perfil_id = ?'); p.push(f.perfil); }
+  const lista = all(
+    `SELECT u.*, pf.nome AS perfil_nome, (SELECT COUNT(*) FROM usuario_permissoes x WHERE x.usuario_id = u.id) AS excecoes
+       FROM usuarios u LEFT JOIN perfis pf ON pf.id = u.perfil_id ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY u.nome`, ...p,
+  );
   const setores = all("SELECT DISTINCT setor FROM usuarios WHERE setor IS NOT NULL AND setor <> '' ORDER BY setor").map((s) => s.setor);
-  res.render('rh/usuarios', { titulo: 'Usuários', lista, f, setores });
+  res.render('rh/usuarios', { titulo: 'Usuários', lista, f, setores, perfis: permissoes.listarPerfis() });
 });
 
-r.get('/usuarios/novo', (req, res) => res.render('rh/usuario-novo', { titulo: 'Novo usuário', d: { perfil: 'comprador' }, erros: [] }));
+/** Perfis que o usuário logado pode atribuir: todos, se ele gerencia permissões; senão só o de comprador. */
+const perfisAtribuiveis = (req) => (req.user.permissoes.has('rh.permissoes') ? permissoes.listarPerfis() : [permissoes.perfilBase('comprador')]);
+
+r.get('/usuarios/novo', (req, res) => res.render('rh/usuario-novo', { titulo: 'Novo usuário', d: { perfil_id: permissoes.perfilBase('comprador').id }, erros: [], perfis: perfisAtribuiveis(req) }));
 r.post('/usuarios/novo', (req, res) => {
-  const d = Object.fromEntries(['nome', 'email', 'setor', 'cargo', 'matricula', 'telefone', 'perfil'].map((c) => [c, String(req.body[c] || '').trim()]));
+  const d = Object.fromEntries(['nome', 'email', 'setor', 'cargo', 'matricula', 'telefone'].map((c) => [c, String(req.body[c] || '').trim()]));
   d.email = d.email.toLowerCase();
+  d.perfil_id = parseInt(req.body.perfil_id, 10);
+  const perfis = perfisAtribuiveis(req);
+  const perfil = perfis.find((x) => x.id === d.perfil_id);
   const erros = [];
   if (!d.nome) erros.push('Informe o nome.');
   if (!U.emailValido(d.email)) erros.push('E-mail inválido.');
   else if (get('SELECT 1 FROM usuarios WHERE email = ?', d.email)) erros.push('E-mail já cadastrado.');
   if (!d.setor || !d.cargo) erros.push('Informe setor e cargo.');
-  if (!['rh', 'comprador'].includes(d.perfil)) erros.push('Perfil inválido.');
-  if (erros.length) return res.status(400).render('rh/usuario-novo', { titulo: 'Novo usuário', d, erros });
+  if (!perfil) erros.push('Perfil inválido.');
+  if (erros.length) return res.status(400).render('rh/usuario-novo', { titulo: 'Novo usuário', d, erros, perfis });
   const temp = gerarSenhaTemporaria();
   const ins = run(
-    `INSERT INTO usuarios (nome, email, setor, cargo, matricula, telefone, perfil, status, senha_hash, senha_temporaria, aprovado_em, aprovado_por)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'aprovado', ?, 1, datetime('now','localtime'), ?)`,
-    d.nome, d.email, d.setor, d.cargo, d.matricula || null, d.telefone || null, d.perfil, bcrypt.hashSync(temp.senha, 10), req.user.id,
+    `INSERT INTO usuarios (nome, email, setor, cargo, matricula, telefone, perfil, perfil_id, status, senha_hash, senha_temporaria, aprovado_em, aprovado_por)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'aprovado', ?, 1, datetime('now','localtime'), ?)`,
+    d.nome, d.email, d.setor, d.cargo, d.matricula || null, d.telefone || null, perfil.area, perfil.id, bcrypt.hashSync(temp.senha, 10), req.user.id,
   );
   const uid = Number(ins.lastInsertRowid);
-  audit(req, 'usuario_criado', 'usuario', uid, { email: d.email, perfil: d.perfil });
+  audit(req, 'usuario_criado', 'usuario', uid, { email: d.email, perfil: perfil.nome });
   emailAcessoLiberado(d, temp);
-  req.flash('sucesso', 'Usuário criado. As instruções de primeiro acesso foram enviadas por e-mail.');
+  req.flash('sucesso', `Usuário criado. As instruções de primeiro acesso foram enviadas por e-mail.${temp.individual ? ` Senha temporária: ${temp.senha}` : ''}`);
   res.redirect(`/rh/usuarios/${uid}`);
 });
 
@@ -543,7 +593,13 @@ r.get('/usuarios/:id', (req, res) => {
     `SELECT au.*, x.nome AS usuario_nome FROM auditoria au LEFT JOIN usuarios x ON x.id = au.usuario_id
       WHERE (au.entidade = 'usuario' AND au.entidade_id = ?) ORDER BY au.em DESC LIMIT 50`, u.id,
   );
-  res.render('rh/usuario', { titulo: u.nome, u, lista, historico, ACOES });
+  const perfil = permissoes.perfilDoUsuario(u);
+  const doPerfil = permissoes.permissoesDoPerfil(perfil);
+  const excecoes = Object.fromEntries(permissoes.excecoesDoUsuario(u.id).map((e) => [e.permissao, e.concedida ? 'conceder' : 'retirar']));
+  res.render('rh/usuario', {
+    titulo: u.nome, u, lista, historico, ACOES, perfil, perfis: permissoes.listarPerfis(),
+    grupos: permissoes.CATALOGO.filter((g) => g.area === perfil.area), doPerfil, excecoes, efetivas: permissoes.efetivas(u),
+  });
 });
 
 r.post('/usuarios/:id/status', (req, res) => {
@@ -551,25 +607,193 @@ r.post('/usuarios/:id/status', (req, res) => {
   if (!u) return naoEncontrado(res);
   if (u.id === req.user.id) { req.flash('erro', 'Você não pode alterar o próprio status.'); return res.redirect(`/rh/usuarios/${u.id}`); }
   const acao = req.body.acao;
-  if (acao === 'bloquear' && u.status === 'aprovado') {
-    run("UPDATE usuarios SET status = 'bloqueado', justificativa = ? WHERE id = ?", String(req.body.justificativa || '').trim() || null, u.id);
-    encerrarSessoes(u.id);
-    audit(req, 'usuario_bloqueado', 'usuario', u.id, { justificativa: req.body.justificativa });
-    email.enviarAsync({ para: u.email, assunto: 'Conta bloqueada – Training Hub', titulo: 'Conta bloqueada', html: `<p>Olá, ${esc(u.nome)}.</p><p>Seu acesso ao Training Hub foi bloqueado pelo RH. Em caso de dúvidas, procure o RH.</p>` });
-    req.flash('sucesso', 'Usuário bloqueado.');
-  } else if (acao === 'reativar' && u.status === 'bloqueado') {
-    run("UPDATE usuarios SET status = 'aprovado', justificativa = NULL WHERE id = ?", u.id);
-    audit(req, 'usuario_reativado', 'usuario', u.id);
-    email.enviarAsync({ para: u.email, assunto: 'Conta reativada – Training Hub', titulo: 'Conta reativada', html: `<p>Olá, ${esc(u.nome)}.</p><p>Seu acesso ao Training Hub foi reativado.</p>` });
-    req.flash('sucesso', 'Usuário reativado.');
-  } else if (acao === 'perfil' && ['rh', 'comprador'].includes(req.body.perfil) && u.status === 'aprovado') {
-    run('UPDATE usuarios SET perfil = ? WHERE id = ?', req.body.perfil, u.id);
-    audit(req, 'usuario_perfil', 'usuario', u.id, { de: u.perfil, para: req.body.perfil });
-    req.flash('sucesso', 'Perfil alterado.');
-  } else {
-    req.flash('erro', 'Ação inválida para a situação atual do usuário.');
+  try {
+    if (acao === 'bloquear' && u.status === 'aprovado') {
+      permissoes.protegido(() => run("UPDATE usuarios SET status = 'bloqueado', justificativa = ? WHERE id = ?", String(req.body.justificativa || '').trim() || null, u.id));
+      encerrarSessoes(u.id);
+      audit(req, 'usuario_bloqueado', 'usuario', u.id, { justificativa: req.body.justificativa });
+      email.enviarAsync({ para: u.email, assunto: 'Conta bloqueada – Training Hub', titulo: 'Conta bloqueada', html: `<p>Olá, ${esc(u.nome)}.</p><p>Seu acesso ao Training Hub foi bloqueado pelo RH. Em caso de dúvidas, procure o RH.</p>` });
+      req.flash('sucesso', 'Usuário bloqueado.');
+    } else if (acao === 'reativar' && u.status === 'bloqueado') {
+      run("UPDATE usuarios SET status = 'aprovado', justificativa = NULL WHERE id = ?", u.id);
+      audit(req, 'usuario_reativado', 'usuario', u.id);
+      email.enviarAsync({ para: u.email, assunto: 'Conta reativada – Training Hub', titulo: 'Conta reativada', html: `<p>Olá, ${esc(u.nome)}.</p><p>Seu acesso ao Training Hub foi reativado.</p>` });
+      req.flash('sucesso', 'Usuário reativado.');
+    } else {
+      req.flash('erro', 'Ação inválida para a situação atual do usuário.');
+    }
+  } catch (e) {
+    if (!(e instanceof permissoes.PermissaoError)) throw e;
+    req.flash('erro', e.message);
   }
   res.redirect(`/rh/usuarios/${u.id}`);
+});
+
+// Redefinição de senha pelo RH: útil quando o e-mail não chega (ex.: SMTP ainda não configurado)
+r.post('/usuarios/:id/redefinir-senha', (req, res) => {
+  const u = get('SELECT * FROM usuarios WHERE id = ?', id(req));
+  if (!u) return naoEncontrado(res);
+  if (u.id === req.user.id) { req.flash('erro', 'Para trocar a sua própria senha, use "Alterar senha" no menu do seu usuário.'); return res.redirect(`/rh/usuarios/${u.id}`); }
+  if (u.status !== 'aprovado') { req.flash('erro', 'Só é possível redefinir a senha de usuários ativos.'); return res.redirect(`/rh/usuarios/${u.id}`); }
+  const temp = gerarSenhaTemporaria();
+  run('UPDATE usuarios SET senha_hash = ?, senha_temporaria = 1 WHERE id = ?', bcrypt.hashSync(temp.senha, 10), u.id);
+  run("UPDATE tokens SET usado_em = datetime('now','localtime') WHERE usuario_id = ? AND tipo = 'reset' AND usado_em IS NULL", u.id);
+  encerrarSessoes(u.id);
+  audit(req, 'senha_redefinida_rh', 'usuario', u.id);
+  email.enviarAsync({
+    para: u.email, assunto: 'Senha redefinida – Training Hub', titulo: 'Sua senha foi redefinida',
+    html: `<p>Olá, ${esc(u.nome)}.</p><p>O RH redefiniu sua senha de acesso ao Training Hub.</p>
+      <ol><li>Acesse <a href="${email.BASE_URL()}/login">${email.BASE_URL()}/login</a></li>
+      <li>Informe seu e-mail e a senha temporária ${temp.individual ? `<strong style="font-family:monospace">${esc(temp.senha)}</strong>` : 'padrão informada pelo RH'}</li>
+      <li>Você será direcionado para criar uma nova senha pessoal.</li></ol>`,
+  });
+  req.flash('sucesso', temp.individual
+    ? `Senha redefinida. Senha temporária: ${temp.senha} (informe ao usuário; ela também foi enviada por e-mail). A troca é obrigatória no próximo acesso.`
+    : 'Senha redefinida para a senha temporária padrão. Informe ao usuário; a troca é obrigatória no próximo acesso.');
+  res.redirect(`/rh/usuarios/${u.id}`);
+});
+
+r.post('/usuarios/:id/perfil', (req, res) => {
+  const u = get('SELECT * FROM usuarios WHERE id = ?', id(req));
+  if (!u) return naoEncontrado(res);
+  if (u.id === req.user.id) { req.flash('erro', 'Você não pode alterar o próprio perfil.'); return res.redirect(`/rh/usuarios/${u.id}`); }
+  const novo = permissoes.perfilPorId(parseInt(req.body.perfil_id, 10));
+  if (!novo || u.status !== 'aprovado') { req.flash('erro', 'Perfil inválido ou usuário inativo.'); return res.redirect(`/rh/usuarios/${u.id}`); }
+  const atual = permissoes.perfilDoUsuario(u);
+  try {
+    permissoes.protegido(() => {
+      run('UPDATE usuarios SET perfil = ?, perfil_id = ? WHERE id = ?', novo.area, novo.id, u.id);
+      // Exceções individuais só valem dentro da mesma área
+      if (novo.area !== atual.area) run('DELETE FROM usuario_permissoes WHERE usuario_id = ?', u.id);
+    });
+    audit(req, 'usuario_perfil', 'usuario', u.id, { de: atual.nome, para: novo.nome });
+    if (novo.area !== atual.area) encerrarSessoes(u.id);
+    req.flash('sucesso', `Perfil alterado para "${novo.nome}".`);
+  } catch (e) {
+    if (!(e instanceof permissoes.PermissaoError)) throw e;
+    req.flash('erro', e.message);
+  }
+  res.redirect(`/rh/usuarios/${u.id}`);
+});
+
+r.post('/usuarios/:id/permissoes', (req, res) => {
+  const u = get('SELECT * FROM usuarios WHERE id = ?', id(req));
+  if (!u) return naoEncontrado(res);
+  if (u.id === req.user.id) { req.flash('erro', 'Você não pode alterar as próprias permissões. Peça a outro administrador.'); return res.redirect(`/rh/usuarios/${u.id}`); }
+  const perfil = permissoes.perfilDoUsuario(u);
+  const doPerfil = permissoes.permissoesDoPerfil(perfil);
+  const escolha = req.body.p || {};
+  const mudancas = [];
+  try {
+    permissoes.protegido(() => {
+      for (const k of permissoes.chavesDaArea(perfil.area)) {
+        const v = escolha[k];
+        const antes = get('SELECT concedida FROM usuario_permissoes WHERE usuario_id = ? AND permissao = ?', u.id, k);
+        // Uma exceção igual ao que o perfil já define não é guardada
+        const conceder = v === 'conceder' && !doPerfil.has(k);
+        const retirar = v === 'retirar' && doPerfil.has(k);
+        if (conceder || retirar) {
+          const val = conceder ? 1 : 0;
+          if (!antes || antes.concedida !== val) {
+            run('INSERT INTO usuario_permissoes (usuario_id, permissao, concedida) VALUES (?, ?, ?) ON CONFLICT (usuario_id, permissao) DO UPDATE SET concedida = excluded.concedida', u.id, k, val);
+            mudancas.push(`${conceder ? '+' : '−'} ${permissoes.ROTULOS[k]}`);
+          }
+        } else if (antes) {
+          run('DELETE FROM usuario_permissoes WHERE usuario_id = ? AND permissao = ?', u.id, k);
+          mudancas.push(`padrão do perfil: ${permissoes.ROTULOS[k]}`);
+        }
+      }
+    });
+  } catch (e) {
+    if (!(e instanceof permissoes.PermissaoError)) throw e;
+    req.flash('erro', e.message);
+    return res.redirect(`/rh/usuarios/${u.id}#permissoes`);
+  }
+  if (mudancas.length) audit(req, 'permissoes_usuario', 'usuario', u.id, { alteracoes: mudancas });
+  req.flash('sucesso', mudancas.length ? 'Permissões do usuário atualizadas.' : 'Nenhuma alteração.');
+  res.redirect(`/rh/usuarios/${u.id}#permissoes`);
+});
+
+// ======================= Perfis e permissões =======================
+r.get('/perfis', (req, res) => {
+  res.render('rh/perfis', { titulo: 'Perfis e permissões', perfis: permissoes.listarPerfis(), CATALOGO: permissoes.CATALOGO, AREAS: permissoes.AREAS, d: {}, erros: [] });
+});
+
+r.post('/perfis/salvar', (req, res) => {
+  const marcadas = req.body.p || {};
+  const mudancas = [];
+  try {
+    permissoes.protegido(() => {
+      for (const perfil of permissoes.listarPerfis()) {
+        if (perfil.sistema === 'admin') continue;
+        const enviadas = [].concat(marcadas[`id${perfil.id}`] || []).map(String);
+        const novas = new Set(permissoes.chavesDaArea(perfil.area).filter((k) => enviadas.includes(k)));
+        const add = [...novas].filter((k) => !perfil.permissoes.has(k));
+        const rem = [...perfil.permissoes].filter((k) => !novas.has(k));
+        if (!add.length && !rem.length) continue;
+        run('DELETE FROM perfil_permissoes WHERE perfil_id = ?', perfil.id);
+        for (const k of novas) run('INSERT INTO perfil_permissoes (perfil_id, permissao) VALUES (?, ?)', perfil.id, k);
+        mudancas.push({ perfil: perfil.nome, concedidas: add.map((k) => permissoes.ROTULOS[k]), retiradas: rem.map((k) => permissoes.ROTULOS[k]) });
+      }
+    });
+  } catch (e) {
+    if (!(e instanceof permissoes.PermissaoError)) throw e;
+    req.flash('erro', e.message);
+    return res.redirect('/rh/perfis');
+  }
+  for (const m of mudancas) audit(req, 'permissoes_perfil', 'perfil', null, m);
+  req.flash('sucesso', mudancas.length ? `Permissões atualizadas: ${mudancas.map((m) => m.perfil).join(', ')}.` : 'Nenhuma alteração.');
+  res.redirect('/rh/perfis');
+});
+
+function validarPerfil(d, idAtual) {
+  const erros = [];
+  if (!d.nome || d.nome.length < 3) erros.push('Informe o nome do perfil (mínimo 3 caracteres).');
+  else if (get('SELECT 1 FROM perfis WHERE nome = ? AND id <> ?', d.nome, idAtual || 0)) erros.push('Já existe um perfil com esse nome.');
+  return erros;
+}
+
+r.post('/perfis/novo', (req, res) => {
+  const d = { nome: String(req.body.nome || '').trim(), descricao: String(req.body.descricao || '').trim(), area: req.body.area, copiar: parseInt(req.body.copiar, 10) || null };
+  const erros = validarPerfil(d);
+  if (!permissoes.AREAS[d.area]) erros.push('Escolha a área do perfil.');
+  const origem = d.copiar ? permissoes.perfilPorId(d.copiar) : null;
+  if (origem && origem.area !== d.area) erros.push('Só é possível copiar permissões de um perfil da mesma área.');
+  if (erros.length) {
+    return res.status(400).render('rh/perfis', { titulo: 'Perfis e permissões', perfis: permissoes.listarPerfis(), CATALOGO: permissoes.CATALOGO, AREAS: permissoes.AREAS, d, erros });
+  }
+  const pid = tx(() => {
+    const novo = Number(run('INSERT INTO perfis (nome, descricao, area) VALUES (?, ?, ?)', d.nome, d.descricao || null, d.area).lastInsertRowid);
+    if (origem) for (const k of permissoes.permissoesDoPerfil(origem)) run('INSERT INTO perfil_permissoes (perfil_id, permissao) VALUES (?, ?)', novo, k);
+    return novo;
+  });
+  audit(req, 'perfil_criado', 'perfil', pid, { nome: d.nome, area: d.area, copiado_de: origem ? origem.nome : null });
+  req.flash('sucesso', `Perfil "${d.nome}" criado. Marque as permissões dele na tabela e clique em "Salvar permissões".`);
+  res.redirect(`/rh/perfis#perfil-${pid}`);
+});
+
+r.post('/perfis/:id/editar', (req, res) => {
+  const p = permissoes.perfilPorId(id(req));
+  if (!p) return naoEncontrado(res);
+  const d = { nome: String(req.body.nome || '').trim(), descricao: String(req.body.descricao || '').trim() };
+  const erros = validarPerfil(d, p.id);
+  if (erros.length) { req.flash('erro', erros.join(' ')); return res.redirect('/rh/perfis'); }
+  run('UPDATE perfis SET nome = ?, descricao = ? WHERE id = ?', d.nome, d.descricao || null, p.id);
+  audit(req, 'perfil_editado', 'perfil', p.id, { de: p.nome, para: d.nome });
+  req.flash('sucesso', 'Perfil atualizado.');
+  res.redirect('/rh/perfis');
+});
+
+r.post('/perfis/:id/excluir', (req, res) => {
+  const p = permissoes.perfilPorId(id(req));
+  if (!p) return naoEncontrado(res);
+  if (p.sistema) { req.flash('erro', 'Perfis do sistema não podem ser excluídos.'); return res.redirect('/rh/perfis'); }
+  const n = get('SELECT COUNT(*) AS n FROM usuarios WHERE perfil_id = ?', p.id).n;
+  if (n) { req.flash('erro', `O perfil "${p.nome}" tem ${n} usuário(s). Mude o perfil deles antes de excluir.`); return res.redirect('/rh/perfis'); }
+  run('DELETE FROM perfis WHERE id = ?', p.id);
+  audit(req, 'perfil_excluido', 'perfil', p.id, { nome: p.nome });
+  req.flash('sucesso', `Perfil "${p.nome}" excluído.`);
+  res.redirect('/rh/perfis');
 });
 
 // ======================= Relatórios =======================

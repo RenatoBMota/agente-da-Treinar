@@ -10,15 +10,7 @@
 </head>
 <body>
 <% if (user && !user.senha_temporaria) {
-  const menu = user.perfil === 'rh' ? [
-    ['/rh', 'Dashboard', 'grid'], ['/rh/calendario', 'Calendário', 'cal'], ['/rh/disponibilidade', 'Disponibilidade', 'plus'],
-    ['/rh/bloqueios', 'Bloqueio de janelas', 'lock'], ['/rh/agendamentos', 'Agendamentos', 'list'], ['/rh/fornecedores', 'Fornecedores', 'box'],
-    ['/rh/penalidades', 'Penalidades', 'alert'], ['/rh/realizacao', 'Controle de realização', 'check'], ['/rh/solicitacoes', 'Solicitações de acesso', 'inbox'],
-    ['/rh/usuarios', 'Usuários', 'users'], ['/rh/relatorios', 'Relatórios', 'chart'], ['/rh/configuracoes', 'Configurações', 'gear'], ['/rh/auditoria', 'Histórico de auditoria', 'clock'],
-  ] : [
-    ['/app', 'Início', 'grid'], ['/app/agendar?novo=1', 'Novo agendamento', 'plus'], ['/app/calendario', 'Calendário', 'cal'],
-    ['/app/agendamentos', 'Meus agendamentos', 'list'], ['/app/fornecedores', 'Fornecedores', 'box'], ['/app/meus-dados', 'Meus dados', 'user'],
-  ];
+  const menu = locals.menu || [];
   const ativo = (href) => { const h = href.split('?')[0]; return (h === '/rh' || h === '/app') ? (path === h || path === h + '/') : (path === h || path.startsWith(h + '/')); };
 %>
 <input type="checkbox" id="menu-toggle" class="menu-toggle" aria-hidden="true">
@@ -26,7 +18,8 @@
   <label for="menu-toggle" class="hamburger" aria-label="Abrir menu"><span></span><span></span><span></span></label>
   <a href="/" class="brand"><span class="brand-mark">TH</span> TRAINING HUB</a>
   <div class="topbar-user">
-    <span class="user-name"><%= user.nome.split(' ')[0] %> · <%= user.perfil === 'rh' ? 'RH' : 'Comprador' %></span>
+    <span class="user-name"><%= user.nome.split(' ')[0] %> · <%= user.perfilObj ? user.perfilObj.nome : (user.perfil === 'rh' ? 'RH' : 'Comprador') %></span>
+    <a class="btn-link small" href="/trocar-senha">Alterar senha</a>
     <form method="post" action="/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn-link">Sair</button></form>
   </div>
 </header>

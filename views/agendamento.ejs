@@ -63,9 +63,9 @@
 
 <div class="card">
   <h2>Ações</h2>
-  <% if (!podeCancelar && !podeReagendar && !(L.podeRealizacao) && ag.cancelamento_situacao !== 'fora_do_prazo' && !rh) { %><p class="muted">Nenhuma ação disponível para este agendamento.</p><% } %>
+  <% if (!podeCancelar && !podeReagendar && !(L.podeRealizacao) && !(rh && ag.cancelamento_situacao === 'fora_do_prazo' && pode('rh.penalidades')) && !(rh && pode('rh.agendamentos.gerenciar'))) { %><p class="muted">Nenhuma ação disponível para este agendamento.</p><% } %>
 
-  <% if (rh && ag.status === 'agendado') { %>
+  <% if (rh && ag.status === 'agendado' && pode('rh.agendamentos.gerenciar')) { %>
     <details class="acao"><summary>Confirmar treinamento</summary>
       <form method="post" action="<%= base %>/confirmar"><%- include('partials/csrf') %><p class="small muted">Marca o agendamento como confirmado e emite nova versão do comprovante.</p><button class="btn btn-sm">Confirmar</button></form>
     </details>
@@ -100,7 +100,7 @@
     </details>
   <% } %>
 
-  <% if (rh && ag.cancelamento_situacao === 'fora_do_prazo') { %>
+  <% if (rh && ag.cancelamento_situacao === 'fora_do_prazo' && pode('rh.penalidades')) { %>
     <details class="acao" open><summary>Analisar cancelamento fora do prazo</summary>
       <p class="small">Cancelado em <%= U.dataBr(ag.cancelado_em) %> para treinamento em <%= U.dataBr(ag.data) %> <%= U.hBr(ag.hora_inicio) %>.</p>
       <form method="post" action="<%= base %>/analise" class="inline" data-confirm="Aplicar penalidade de <%= L.mesesPenalidade %> meses ao CNPJ do fornecedor?"><%- include('partials/csrf') %><input type="hidden" name="decisao" value="penalizar"><button class="btn btn-sm btn-perigo">Aplicar penalidade (<%= L.mesesPenalidade %> meses)</button></form>
@@ -123,7 +123,7 @@
     </details>
   <% } %>
 
-  <% if (rh) { %>
+  <% if (rh && pode('rh.agendamentos.gerenciar')) { %>
     <details class="acao"><summary>Reemitir comprovante</summary>
       <form method="post" action="<%= base %>/reemitir"><%- include('partials/csrf') %>
         <p class="small muted">Gera uma nova versão com os dados e o informativo atuais. As versões anteriores ficam preservadas.</p>

@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 const { get, run, all } = require('./db');
 const U = require('./util');
 const config = require('./services/config');
+const permissoes = require('./services/permissoes');
 
 /** Armazena as sessões no próprio SQLite (sobrevivem a reinícios do servidor). */
 class SqliteStore extends session.Store {
@@ -71,7 +72,13 @@ function carregarUsuario(req, res, next) {
     if (u && u.status === 'aprovado') req.user = u;
     else delete req.session.uid;
   }
+  if (req.user) {
+    req.user.permissoes = permissoes.efetivas(req.user);
+    req.user.perfilObj = permissoes.perfilDoUsuario(req.user);
+  }
   res.locals.user = req.user;
+  res.locals.menu = req.user ? permissoes.MENU[req.user.perfil].filter((m) => !m[3] || req.user.permissoes.has(m[3])) : [];
+  res.locals.pode = (chave) => !!(req.user && req.user.permissoes.has(chave));
   res.locals.U = U;
   res.locals.path = req.path;
   res.locals.empresa = config.getParam('empresa_nome');
@@ -90,6 +97,23 @@ function exigirLogin(req, res, next) {
 const exigirPerfil = (perfil) => (req, res, next) => {
   if (req.user.perfil !== perfil) return res.status(403).render('erro', { titulo: 'Acesso negado', mensagem: 'Você não tem permissão para acessar esta área.' });
   next();
+};
+
+const negar = (res) => res.status(403).render('erro', { titulo: 'Acesso negado', mensagem: 'Seu perfil não tem permissão para esta função. Se precisar dela, procure o administrador do RH.' });
+
+/** Exige ao menos uma das permissões informadas. */
+const exigirPermissao = (...chaves) => (req, res, next) => {
+  if (chaves.some((k) => req.user.permissoes.has(k))) return next();
+  negar(res);
+};
+
+/** Middleware de roteador: descobre a permissão pela rota (função mapa) e bloqueia se faltar. */
+const permissaoPorRota = (mapa) => (req, res, next) => {
+  const exigida = mapa(req.method, req.path);
+  if (exigida === null) return next();
+  const lista = Array.isArray(exigida) ? exigida : [exigida];
+  if (lista.some((k) => req.user.permissoes.has(k))) return next();
+  negar(res);
 };
 
 /** Limite simples de tentativas de login por IP+e-mail (proteção contra força bruta). */
@@ -122,4 +146,4 @@ function encerrarSessoes(uid) {
   }
 }
 
-module.exports = { encerrarSessoes, sessao, flash, csrf, carregarUsuario, exigirLogin, exigirPerfil, limiteLogin, seguranca };
+module.exports = { encerrarSessoes, sessao, flash, csrf, carregarUsuario, exigirLogin, exigirPerfil, exigirPermissao, permissaoPorRota, limiteLogin, seguranca };

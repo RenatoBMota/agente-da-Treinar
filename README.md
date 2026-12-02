@@ -65,7 +65,7 @@ Sem SMTP configurado, os e-mails ficam registrados como "simulado" em **Configur
 - Login com e-mail corporativo.
 - Cadastro autônomo, aprovado ou recusado pelo RH (com justificativa) e consulta de status da solicitação.
 - Senha temporária com troca obrigatória no primeiro acesso.
-- Recuperação de senha por link individual, com validade e uso único.
+- Recuperação de senha por link individual, com validade e uso único. Se o e-mail não chegar, o RH pode redefinir a senha na tela do usuário.
 - Bloqueio e reativação de usuários.
 - Limite de tentativas de login, proteção CSRF e senhas com bcrypt.
 
@@ -78,7 +78,8 @@ Sem SMTP configurado, os e-mails ficam registrados como "simulado" em **Configur
 - Controle de realização, com participantes por turma, treinador e observações.
 - Fornecedores com histórico de alterações.
 - Penalidades: automáticas, manuais e remoção com justificativa.
-- Usuários e solicitações de acesso.
+- Usuários e solicitações de acesso, com redefinição de senha pelo RH.
+- **Perfis e permissões:** perfis personalizados (ex.: "RH – Consulta") com matriz de permissões por função e exceções individuais por usuário (conceder ou retirar). O perfil "RH – Administrador" é fixo e o sistema impede que fique sem ninguém capaz de gerenciar permissões.
 - Relatórios com filtros, indicadores gerenciais e exportação CSV (abre direto no Excel).
 - Configurações: parâmetros, informativo versionado, feriados e e-mails.
 - Histórico de auditoria.

@@ -5,8 +5,8 @@
     <h1>Janela de <%= U.dataBr(j.data) %> <span class="badge s-<%= j.situacao %>"><%= rot[j.situacao] %></span></h1>
     <p class="muted mt0"><%= U.diaSemana(j.data) %> · <%= U.TURNOS[j.turno] %> · <%= U.hBr(j.hora_inicio) %>–<%= U.hBr(j.hora_fim) %></p></div>
   <div class="actions">
-    <% if (j.status === 'disponivel') { %><a class="btn btn-perigo" href="/rh/janelas/<%= j.id %>/bloquear">Bloquear janela</a><% } %>
-    <% if (j.status === 'bloqueado') { %><form method="post" action="/rh/janelas/<%= j.id %>/desbloquear" class="inline"><%- include('../partials/csrf') %><button class="btn">Desbloquear</button></form><% } %>
+    <% if (j.status === 'disponivel' && pode('rh.bloqueios')) { %><a class="btn btn-perigo" href="/rh/janelas/<%= j.id %>/bloquear">Bloquear janela</a><% } %>
+    <% if (j.status === 'bloqueado' && pode('rh.bloqueios')) { %><form method="post" action="/rh/janelas/<%= j.id %>/desbloquear" class="inline"><%- include('../partials/csrf') %><button class="btn">Desbloquear</button></form><% } %>
   </div>
 </div>
 <div class="grid grid-2">
@@ -29,7 +29,7 @@
     <% if (todos.length) { %><h3 class="mt">Histórico de reservas</h3><% todos.forEach(a => { %><p class="small"><a href="/rh/agendamentos/<%= a.id %>"><%= a.protocolo %></a> · <%= a.razao_social %> · <%- include('../partials/status', { s: a.status }) %></p><% }) %><% } %>
   </div>
 </div>
-<% if (!j.ag_id && j.situacao !== 'encerrado') { %>
+<% if (!j.ag_id && j.situacao !== 'encerrado' && pode('rh.disponibilidade')) { %>
 <details class="acao"><summary>Editar horários e capacidade</summary>
   <form method="post" action="/rh/janelas/<%= j.id %>/editar">
     <%- include('../partials/csrf') %>
@@ -45,7 +45,7 @@
   </form>
 </details>
 <% } %>
-<% if (!todos.length) { %>
+<% if (!todos.length && pode('rh.disponibilidade')) { %>
 <details class="acao"><summary>Excluir janela</summary>
   <p class="small muted">Somente janelas sem nenhum histórico de agendamento podem ser excluídas. Para indisponibilidades temporárias, prefira o bloqueio.</p>
   <form method="post" action="/rh/janelas/<%= j.id %>/excluir" data-confirm="Excluir definitivamente esta janela?"><%- include('../partials/csrf') %><button class="btn btn-sm btn-perigo">Excluir</button></form>

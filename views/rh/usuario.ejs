@@ -4,7 +4,7 @@
   <div class="card">
     <h2>Dados</h2>
     <dl class="info">
-      <dt>Perfil</dt><dd><%= u.perfil === 'rh' ? 'RH – Administrador' : 'Comprador' %></dd>
+      <dt>Perfil</dt><dd><%= perfil.nome %> <span class="muted small">(área <%= u.perfil === 'rh' ? 'RH' : 'Comprador' %>)</span></dd>
       <dt>Setor / cargo</dt><dd><%= u.setor %> / <%= u.cargo %></dd>
       <dt>Matrícula</dt><dd><%= u.matricula || '-' %></dd>
       <dt>Telefone</dt><dd><%= u.telefone || '-' %></dd>
@@ -23,9 +23,22 @@
         <details class="acao"><summary>Bloquear usuário</summary>
           <form method="post" action="/rh/usuarios/<%= u.id %>/status" data-confirm="Bloquear o acesso deste usuário?"><%- include('../partials/csrf') %><input type="hidden" name="acao" value="bloquear">
             <div class="field"><label for="justificativa">Justificativa</label><input type="text" id="justificativa" name="justificativa"></div><button class="btn btn-sm btn-perigo">Bloquear</button></form></details>
+        <details class="acao"><summary>Redefinir senha</summary>
+          <form method="post" action="/rh/usuarios/<%= u.id %>/redefinir-senha" data-confirm="Redefinir a senha deste usuário? Ele será desconectado e precisará criar uma nova senha no próximo acesso.">
+            <%- include('../partials/csrf') %>
+            <p class="small muted">Gera uma senha temporária (troca obrigatória no próximo acesso), encerra as sessões abertas e avisa o usuário por e-mail. Use quando o link de "Esqueceu sua senha?" não chegar.</p>
+            <button class="btn btn-sm btn-sec">Redefinir senha</button></form></details>
+        <% if (pode('rh.permissoes')) { %>
         <details class="acao"><summary>Alterar perfil</summary>
-          <form method="post" action="/rh/usuarios/<%= u.id %>/status"><%- include('../partials/csrf') %><input type="hidden" name="acao" value="perfil">
-            <div class="field"><select name="perfil"><option value="comprador" <%= u.perfil === 'comprador' ? 'selected' : '' %>>Comprador</option><option value="rh" <%= u.perfil === 'rh' ? 'selected' : '' %>>RH – Administrador</option></select></div><button class="btn btn-sm">Salvar perfil</button></form></details>
+          <form method="post" action="/rh/usuarios/<%= u.id %>/perfil"><%- include('../partials/csrf') %>
+            <div class="field"><select name="perfil_id" aria-label="Perfil">
+              <% ['rh', 'comprador'].forEach(area => { %><optgroup label="Área <%= area === 'rh' ? 'RH' : 'Comprador' %>">
+                <% perfis.filter(p => p.area === area).forEach(p => { %><option value="<%= p.id %>" <%= p.id === perfil.id ? 'selected' : '' %>><%= p.nome %></option><% }) %>
+              </optgroup><% }) %>
+            </select></div>
+            <p class="small muted">Ao trocar de área (RH ↔ Comprador), as exceções individuais são apagadas e o usuário é desconectado.</p>
+            <button class="btn btn-sm">Salvar perfil</button></form></details>
+        <% } %>
       <% } %>
       <% if (u.status === 'bloqueado') { %><form method="post" action="/rh/usuarios/<%= u.id %>/status"><%- include('../partials/csrf') %><input type="hidden" name="acao" value="reativar"><button class="btn btn-sm">Reativar usuário</button></form><% } %>
     <% } %>
@@ -33,5 +46,36 @@
     <ul class="timeline"><% historico.forEach(h => { %><li><%= ACOES[h.acao] || h.acao %> · <%= U.dataBr(h.em) %> <span class="muted small">(<%= h.usuario_nome || 'Sistema' %>)</span></li><% }) %><% if (!historico.length) { %><li class="muted">Sem registros.</li><% } %></ul>
   </div>
 </div>
+<% if (pode('rh.permissoes')) { %>
+<div class="card" id="permissoes">
+  <div class="card-title"><h2>Permissões</h2><a class="small" href="/rh/perfis">Editar o perfil "<%= perfil.nome %>"</a></div>
+  <p class="muted small mt0">Por padrão o usuário recebe as permissões do perfil. Use <strong>Conceder</strong> ou <strong>Retirar</strong> para abrir uma exceção só para ele.</p>
+  <form method="post" action="/rh/usuarios/<%= u.id %>/permissoes">
+    <%- include('../partials/csrf') %>
+    <div class="table-wrap"><table class="tabela-permissoes">
+      <thead><tr><th>Função</th><th>No perfil</th><th>Para este usuário</th><th>Resultado</th></tr></thead>
+      <tbody>
+      <% grupos.forEach(g => { %>
+        <tr class="grupo"><th colspan="4"><%= g.grupo %></th></tr>
+        <% g.itens.forEach(([k, rotulo]) => { const ex = excecoes[k] || ''; %>
+        <tr>
+          <td><%= rotulo %></td>
+          <td><%= doPerfil.has(k) ? 'Sim' : 'Não' %></td>
+          <td><select name="p[<%= k %>]" aria-label="<%= rotulo %>" <%= u.id === user.id ? 'disabled' : '' %>>
+            <option value="">Padrão do perfil</option>
+            <option value="conceder" <%= ex === 'conceder' ? 'selected' : '' %> <%= doPerfil.has(k) ? 'disabled' : '' %>>Conceder</option>
+            <option value="retirar" <%= ex === 'retirar' ? 'selected' : '' %> <%= doPerfil.has(k) ? '' : 'disabled' %>>Retirar</option>
+          </select></td>
+          <td><span class="badge <%= efetivas.has(k) ? 's-aprovado' : 's-encerrada' %>"><%= efetivas.has(k) ? 'Permitido' : 'Sem acesso' %></span><% if (ex) { %> <span class="muted small">(exceção)</span><% } %></td>
+        </tr>
+        <% }) %>
+      <% }) %>
+      </tbody>
+    </table></div>
+    <% if (u.id === user.id) { %><p class="muted small">Você não pode alterar as próprias permissões.</p><% } else { %>
+    <div style="display:flex;justify-content:flex-end" class="mt"><button class="btn">Salvar permissões</button></div><% } %>
+  </form>
+</div>
+<% } %>
 <% if (u.perfil === 'comprador') { %><div class="card"><h2>Agendamentos do comprador</h2><%- include('../partials/tabela-agendamentos', { lista, base: '/rh/agendamentos', mostrarComprador: false }) %></div><% } %>
 <%- include('../partials/rodape') %>

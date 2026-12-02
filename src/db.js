@@ -192,12 +192,38 @@ CREATE TABLE IF NOT EXISTS auditoria (
 );
 CREATE INDEX IF NOT EXISTS ix_auditoria_em ON auditoria(em);
 
+CREATE TABLE IF NOT EXISTS perfis (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  nome TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  descricao TEXT,
+  area TEXT NOT NULL CHECK (area IN ('rh','comprador')),
+  sistema TEXT UNIQUE,
+  criado_em TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS perfil_permissoes (
+  perfil_id INTEGER NOT NULL REFERENCES perfis(id) ON DELETE CASCADE,
+  permissao TEXT NOT NULL,
+  PRIMARY KEY (perfil_id, permissao)
+);
+
+CREATE TABLE IF NOT EXISTS usuario_permissoes (
+  usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
+  permissao TEXT NOT NULL,
+  concedida INTEGER NOT NULL CHECK (concedida IN (0,1)),
+  PRIMARY KEY (usuario_id, permissao)
+);
+
 CREATE TABLE IF NOT EXISTS sessoes (
   sid TEXT PRIMARY KEY,
   dados TEXT NOT NULL,
   expira INTEGER NOT NULL
 );
 `);
+
+// Migrações de bancos criados por versões anteriores
+const colunas = (t) => db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name);
+if (!colunas('usuarios').includes('perfil_id')) db.exec('ALTER TABLE usuarios ADD COLUMN perfil_id INTEGER REFERENCES perfis(id)');
 
 /** Executa fn dentro de uma transação IMMEDIATE (trava de escrita), com rollback em caso de erro. */
 function tx(fn) {

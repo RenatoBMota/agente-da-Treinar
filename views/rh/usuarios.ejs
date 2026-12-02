@@ -1,11 +1,11 @@
 <%- include('../partials/topo') %>
-<div class="page-head"><div><h1>Usuários</h1><p class="muted mt0"><%= lista.length %> usuário(s)</p></div><div class="actions"><a class="btn" href="/rh/usuarios/novo">+ Novo usuário</a></div></div>
+<div class="page-head"><div><h1>Usuários</h1><p class="muted mt0"><%= lista.length %> usuário(s)</p></div><div class="actions"><% if (pode('rh.permissoes')) { %><a class="btn btn-sec" href="/rh/perfis">Perfis e permissões</a><% } %><a class="btn" href="/rh/usuarios/novo">+ Novo usuário</a></div></div>
 <div class="card">
   <form method="get" class="filters mb">
     <div class="field grow"><label for="q">Nome ou e-mail</label><input type="search" id="q" name="q" value="<%= f.q %>"></div>
     <div class="field"><label for="setor">Setor</label><select id="setor" name="setor"><option value="">Todos</option><% setores.forEach(s => { %><option <%= f.setor === s ? 'selected' : '' %>><%= s %></option><% }) %></select></div>
     <div class="field"><label for="status">Status</label><select id="status" name="status"><option value="">Todos</option><% ['pendente','aprovado','recusado','bloqueado'].forEach(s => { %><option value="<%= s %>" <%= f.status === s ? 'selected' : '' %>><%= s %></option><% }) %></select></div>
-    <div class="field"><label for="perfil">Perfil</label><select id="perfil" name="perfil"><option value="">Todos</option><option value="rh" <%= f.perfil === 'rh' ? 'selected' : '' %>>RH</option><option value="comprador" <%= f.perfil === 'comprador' ? 'selected' : '' %>>Comprador</option></select></div>
+    <div class="field"><label for="perfil">Perfil</label><select id="perfil" name="perfil"><option value="">Todos</option><% perfis.forEach(p => { %><option value="<%= p.id %>" <%= f.perfil === p.id ? 'selected' : '' %>><%= p.nome %></option><% }) %></select></div>
     <button class="btn btn-sec">Filtrar</button>
   </form>
   <div class="table-wrap"><table>
@@ -13,7 +13,7 @@
     <tbody>
       <% if (!lista.length) { %><tr><td colspan="6" class="empty">Nenhum usuário.</td></tr><% } %>
       <% lista.forEach(u => { %><tr><td><a href="/rh/usuarios/<%= u.id %>"><strong><%= u.nome %></strong></a><br><span class="muted small"><%= u.email %></span></td>
-        <td><%= u.setor %><br><span class="muted small"><%= u.cargo %></span></td><td><%= u.perfil === 'rh' ? 'RH' : 'Comprador' %></td>
+        <td><%= u.setor %><br><span class="muted small"><%= u.cargo %></span></td><td><%= u.perfil_nome || (u.perfil === 'rh' ? 'RH' : 'Comprador') %><% if (u.excecoes) { %><br><span class="muted small"><%= u.excecoes %> exceção(ões)</span><% } %></td>
         <td><span class="badge s-<%= u.status === 'bloqueado' ? 'bloqueado-usr' : u.status %>"><%= u.status %></span></td>
         <td class="nowrap"><%= U.dataBr(u.criado_em) %></td><td class="nowrap"><%= U.dataBr(u.ultimo_acesso) || '-' %></td></tr><% }) %>
     </tbody>

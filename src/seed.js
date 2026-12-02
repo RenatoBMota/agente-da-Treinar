@@ -4,6 +4,7 @@ const bcrypt = require('bcryptjs');
 const { get, run } = require('./db');
 const U = require('./util');
 const config = require('./services/config');
+const permissoes = require('./services/permissoes');
 
 /**
  * Garante um usuário RH inicial. A senha vem de ADMIN_PASSWORD (ou da senha temporária padrão)
@@ -19,6 +20,7 @@ function garantirAdmin() {
      VALUES ('Administrador RH', ?, 'Recursos Humanos', 'Administrador', 'rh', 'aprovado', ?, 1, datetime('now','localtime'))`,
     emailAdmin, bcrypt.hashSync(senha, 10),
   );
+  permissoes.garantirPerfisBase();
   console.log(`[seed] Usuário RH criado: ${emailAdmin} (senha temporária; troca obrigatória no primeiro acesso)`);
 }
 
@@ -77,6 +79,10 @@ function demo() {
   run("UPDATE janelas SET status = 'bloqueado', motivo_bloqueio = 'Evento interno – inventário', bloqueado_por = 1, bloqueado_em = datetime('now','localtime') WHERE id = ?", janelas[8].id);
   const ano = new Date().getFullYear();
   run("INSERT OR IGNORE INTO feriados (data, descricao) VALUES (?, 'Natal'), (?, 'Confraternização Universal')", `${ano}-12-25`, `${ano + 1}-01-01`);
+  // Exemplo de perfil personalizado: RH só para consulta
+  const consulta = Number(run("INSERT OR IGNORE INTO perfis (nome, descricao, area) VALUES ('RH – Consulta', 'Acompanha agenda, agendamentos e relatórios, sem alterar nada.', 'rh')").lastInsertRowid);
+  if (consulta) for (const k of ['rh.dashboard', 'rh.calendario', 'rh.agendamentos.ver', 'rh.fornecedores.ver', 'rh.relatorios']) run('INSERT INTO perfil_permissoes (perfil_id, permissao) VALUES (?, ?)', consulta, k);
+  permissoes.garantirPerfisBase();
   console.log('[seed] Dados de demonstração criados. Logins (senha Demo1234): rh@empresa.com.br, compras@empresa.com.br, bruno.lima@empresa.com.br');
 }
 

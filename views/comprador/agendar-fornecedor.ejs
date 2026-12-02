@@ -9,12 +9,12 @@
   </div>
 <% } %>
 <div class="card">
-  <div class="card-title"><h2>Selecione o fornecedor</h2><a class="btn btn-sec btn-sm" href="/app/fornecedores/novo?voltar=agendar">+ Cadastrar novo fornecedor</a></div>
+  <div class="card-title"><h2>Selecione o fornecedor</h2><% if (pode('app.fornecedores')) { %><a class="btn btn-sec btn-sm" href="/app/fornecedores/novo?voltar=agendar">+ Cadastrar novo fornecedor</a><% } %></div>
   <form method="get" action="/app/agendar" class="filters mb">
     <div class="field grow"><label for="q">Pesquisar por razão social, nome fantasia, marca ou CNPJ</label><input type="search" id="q" name="q" value="<%= q %>" placeholder="Ex.: Cimentos ou 11.222.333/0001-81"></div>
     <button class="btn btn-sec">Pesquisar</button>
   </form>
-  <% if (!lista.length) { %><p class="empty">Nenhum fornecedor encontrado. <a href="/app/fornecedores/novo?voltar=agendar">Cadastre um novo fornecedor</a>.</p><% } %>
+  <% if (!lista.length) { %><p class="empty">Nenhum fornecedor encontrado.<% if (pode('app.fornecedores')) { %> <a href="/app/fornecedores/novo?voltar=agendar">Cadastre um novo fornecedor</a>.<% } %></p><% } %>
   <% lista.forEach(f => { %>
     <form method="post" action="/app/agendar/fornecedor" class="janela-opcao">
       <%- include('../partials/csrf') %>

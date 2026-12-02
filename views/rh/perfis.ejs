@@ -1,0 +1,75 @@
+<%- include('../partials/topo') %>
+<div class="page-head">
+  <div><h1>Perfis e permissões</h1><p class="muted mt0">Defina o que cada perfil pode fazer. Exceções para uma pessoa específica são feitas na tela do usuário.</p></div>
+  <div class="actions"><a class="btn btn-sec" href="/rh/usuarios">Usuários</a></div>
+</div>
+<%- include('../partials/erros') %>
+
+<form method="post" action="/rh/perfis/salvar">
+  <%- include('../partials/csrf') %>
+  <% ['rh', 'comprador'].forEach(area => { const cols = perfis.filter(p => p.area === area); %>
+  <div class="card">
+    <h2>Área <%= area === 'rh' ? 'RH (administração)' : 'Comprador' %></h2>
+    <div class="table-wrap"><table class="tabela-permissoes matriz">
+      <thead><tr><th>Função</th>
+        <% cols.forEach(p => { %><th class="col-perfil" id="perfil-<%= p.id %>"><%= p.nome %><br><a class="muted small" href="/rh/usuarios?perfil=<%= p.id %>"><%= p.usuarios %> usuário(s)</a></th><% }) %>
+      </tr></thead>
+      <tbody>
+      <% CATALOGO.filter(g => g.area === area).forEach(g => { %>
+        <tr class="grupo"><th colspan="<%= cols.length + 1 %>"><%= g.grupo %></th></tr>
+        <% g.itens.forEach(([k, rotulo]) => { %>
+        <tr><td><%= rotulo %></td>
+          <% cols.forEach(p => { const admin = p.sistema === 'admin'; %>
+          <td class="col-perfil"><input type="checkbox" name="p[id<%= p.id %>][]" value="<%= k %>" aria-label="<%= p.nome %>: <%= rotulo %>" <%= p.permissoes.has(k) ? 'checked' : '' %> <%= admin ? 'disabled' : '' %>></td>
+          <% }) %>
+        </tr>
+        <% }) %>
+      <% }) %>
+      </tbody>
+    </table></div>
+    <% if (area === 'rh') { %><p class="muted small">O perfil <strong>RH – Administrador</strong> é do sistema e sempre tem todas as permissões do RH. Assim o sistema nunca fica sem um administrador.</p><% } %>
+  </div>
+  <% }) %>
+  <div class="barra-salvar"><button class="btn">Salvar permissões</button></div>
+</form>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h2>Novo perfil</h2>
+    <form method="post" action="/rh/perfis/novo">
+      <%- include('../partials/csrf') %>
+      <div class="field"><label class="req" for="nome">Nome</label><input type="text" id="nome" name="nome" value="<%= d.nome || '' %>" placeholder="Ex.: RH – Consulta, Comprador júnior" maxlength="60"></div>
+      <div class="field"><label for="descricao">Descrição</label><input type="text" id="descricao" name="descricao" value="<%= d.descricao || '' %>" maxlength="200"></div>
+      <div class="field"><label class="req" for="area">Área</label><select id="area" name="area">
+        <% Object.entries(AREAS).forEach(([k, v]) => { %><option value="<%= k %>" <%= d.area === k ? 'selected' : '' %>><%= v %></option><% }) %>
+      </select><span class="hint">Define qual menu o usuário vê e quais permissões o perfil pode ter.</span></div>
+      <div class="field"><label for="copiar">Começar com as permissões de</label><select id="copiar" name="copiar">
+        <option value="">Nenhuma (perfil vazio)</option>
+        <% perfis.forEach(p => { %><option value="<%= p.id %>" <%= d.copiar === p.id ? 'selected' : '' %>><%= p.nome %></option><% }) %>
+      </select><span class="hint">Precisa ser um perfil da mesma área.</span></div>
+      <button class="btn">Criar perfil</button>
+    </form>
+  </div>
+  <div class="card">
+    <h2>Perfis cadastrados</h2>
+    <% perfis.forEach(p => { %>
+      <details class="acao">
+        <summary><%= p.nome %> <span class="muted small">· <%= p.area === 'rh' ? 'RH' : 'Comprador' %> · <%= p.usuarios %> usuário(s)<%= p.sistema ? ' · sistema' : '' %></span></summary>
+        <% if (p.descricao) { %><p class="small muted"><%= p.descricao %></p><% } %>
+        <form method="post" action="/rh/perfis/<%= p.id %>/editar">
+          <%- include('../partials/csrf') %>
+          <div class="field"><label for="nome-<%= p.id %>">Nome</label><input type="text" id="nome-<%= p.id %>" name="nome" value="<%= p.nome %>" maxlength="60"></div>
+          <div class="field"><label for="desc-<%= p.id %>">Descrição</label><input type="text" id="desc-<%= p.id %>" name="descricao" value="<%= p.descricao || '' %>" maxlength="200"></div>
+          <button class="btn btn-sm btn-sec">Salvar</button>
+        </form>
+        <% if (!p.sistema) { %>
+        <form method="post" action="/rh/perfis/<%= p.id %>/excluir" class="mt" data-confirm="Excluir o perfil &quot;<%= p.nome %>&quot;?">
+          <%- include('../partials/csrf') %>
+          <button class="btn btn-sm btn-perigo" <%= p.usuarios ? 'disabled title="Mude o perfil dos usuários antes de excluir"' : '' %>>Excluir perfil</button>
+        </form>
+        <% } %>
+      </details>
+    <% }) %>
+  </div>
+</div>
+<%- include('../partials/rodape') %>

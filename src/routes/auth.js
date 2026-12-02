@@ -6,6 +6,7 @@ const U = require('../util');
 const config = require('../services/config');
 const email = require('../services/email');
 const { audit } = require('../services/auditoria');
+const permissoes = require('../services/permissoes');
 const { limiteLogin, encerrarSessoes } = require('../middleware');
 
 const r = express.Router();
@@ -74,8 +75,8 @@ r.post('/cadastro', (req, res) => {
   if (matriculaObrigatoria && !d.matricula) erros.push('Informe a matrícula.');
   if (erros.length) return res.status(400).render('auth/cadastro', { titulo: 'Cadastre-se', d, erros, matriculaObrigatoria });
   const ins = run(
-    "INSERT INTO usuarios (nome, email, setor, cargo, matricula, telefone, perfil, status) VALUES (?, ?, ?, ?, ?, ?, 'comprador', 'pendente')",
-    d.nome, d.email, d.setor, d.cargo, d.matricula || null, d.telefone || null,
+    "INSERT INTO usuarios (nome, email, setor, cargo, matricula, telefone, perfil, perfil_id, status) VALUES (?, ?, ?, ?, ?, ?, 'comprador', ?, 'pendente')",
+    d.nome, d.email, d.setor, d.cargo, d.matricula || null, d.telefone || null, permissoes.perfilBase('comprador').id,
   );
   const id = Number(ins.lastInsertRowid);
   audit(req, 'cadastro_solicitado', 'usuario', id, { email: d.email });

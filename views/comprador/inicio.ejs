@@ -1,7 +1,7 @@
 <%- include('../partials/topo') %>
 <div class="page-head">
   <div><h1>Olá, <%= user.nome.split(' ')[0] %>!</h1><p class="muted mt0">Acompanhe seus treinamentos e agende novos com fornecedores.</p></div>
-  <div class="actions"><a class="btn" href="/app/agendar?novo=1">+ NOVO AGENDAMENTO</a><a class="btn btn-sec" href="/app/calendario">Ver calendário</a></div>
+  <div class="actions"><% if (pode('app.agendar')) { %><a class="btn" href="/app/agendar?novo=1">+ NOVO AGENDAMENTO</a><% } %><a class="btn btn-sec" href="/app/calendario">Ver calendário</a></div>
 </div>
 <div class="grid grid-4 mb">
   <a class="kpi" href="/app/agendamentos?filtro=proximos"><div class="v"><%= proximos.length %></div><div class="l">Próximos treinamentos</div></a>

@@ -2,7 +2,7 @@
 <% const rh = user.perfil === 'rh'; const L = locals; %>
 <div class="page-head">
   <div><p class="muted small mt0"><a href="<%= base %>">← Fornecedores</a></p><h1><%= f.razao_social %></h1><p class="muted mt0">CNPJ <%= U.formatCnpj(f.cnpj) %></p></div>
-  <div class="actions"><a class="btn btn-sec" href="<%= base %>/<%= f.id %>/editar">Editar</a></div>
+  <% if (pode(rh ? 'rh.fornecedores.editar' : 'app.fornecedores')) { %><div class="actions"><a class="btn btn-sec" href="<%= base %>/<%= f.id %>/editar">Editar</a></div><% } %>
 </div>
 <% if (penalidade) { %><div class="alert alert-erro"><strong>Fornecedor penalizado</strong> até <%= U.dataBr(penalidade.fim) %> (<%= penalidade.motivo %>). Novos agendamentos estão bloqueados para este CNPJ.</div><% } %>
 <div class="grid grid-2">
@@ -39,7 +39,7 @@
       <% L.penalidadesLista.forEach(p => { %><tr><td><%= U.dataBr(p.criado_em) %></td><td><%= p.motivo %><% if (p.justificativa_remocao) { %><br><span class="muted small">Removida: <%= p.justificativa_remocao %></span><% } %></td><td class="nowrap"><%= U.dataBr(p.inicio) %> a <%= U.dataBr(p.fim) %></td><td><span class="badge s-<%= p.status %>"><%= p.status %></span></td></tr><% }) %>
     </tbody>
   </table></div>
-  <details class="acao mt"><summary>Aplicar penalidade manual</summary>
+  <% if (pode('rh.penalidades')) { %><details class="acao mt"><summary>Aplicar penalidade manual</summary>
     <form method="post" action="/rh/fornecedores/<%= f.id %>/penalidade" data-confirm="Aplicar penalidade a este CNPJ?">
       <%- include('../partials/csrf') %>
       <div class="grid grid-2">
@@ -48,7 +48,7 @@
       </div>
       <button class="btn btn-sm btn-perigo">Aplicar penalidade</button>
     </form>
-  </details>
+  </details><% } %>
 </div>
 <% } %>
 <div class="card">
