@@ -13,6 +13,8 @@ function criarApp() {
   app.disable('x-powered-by');
 
   app.use(mw.seguranca);
+  // Verificação de saúde (usada pelo Docker)
+  app.get('/saude', (req, res) => res.type('text').send('ok'));
   app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
   app.use(express.urlencoded({ extended: true, limit: '200kb' }));
   app.use(mw.sessao());

@@ -22,6 +22,26 @@ Sem o `seed:demo`, o primeiro start cria apenas o usuário RH `rh@empresa.com.br
 
 Testes das regras de negócio: `npm test`
 
+## Instalação em VPS (Hostinger com n8n / Docker + Traefik)
+
+O sistema roda em um contêiner próprio, atrás do mesmo Traefik que já publica o n8n. Ele **não mexe** no n8n.
+
+1. No DNS do domínio, crie um registro **A**, por exemplo `treinamentos.suaempresa.com.br`, apontando para o IP da VPS.
+2. Acesse a VPS como root (SSH ou "Console web" do hPanel) e rode:
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/RenatoBMota/agente-da-treinar/main/deploy/instalar.sh -o instalar.sh
+   bash instalar.sh treinamentos.suaempresa.com.br
+   ```
+   O script detecta o Traefik, baixa o código em `/opt/training-hub`, gera o `.env` (com `SESSION_SECRET` aleatório), sobe o contêiner e confere se ele está saudável.
+3. Acesse `https://treinamentos.suaempresa.com.br` com o e-mail do RH informado e a senha temporária `12345678`.
+
+- **Atualizar:** `bash /opt/training-hub/deploy/instalar.sh`
+- **Backup do banco:** `bash /opt/training-hub/deploy/backup.sh` (mantém os 30 últimos em `/opt/training-hub-backups`)
+- **E-mail real:** descomente as linhas `SMTP_*` em `/opt/training-hub/.env` e rode o instalar de novo
+- **Logs:** `docker logs -f training-hub`
+
+Os dados ficam no volume Docker `training-hub-data` e sobrevivem a atualizações.
+
 ## Variáveis de ambiente
 
 Copie `.env.example` para `.env` (carregado automaticamente pelo `npm start`) ou defina as variáveis no servidor.
