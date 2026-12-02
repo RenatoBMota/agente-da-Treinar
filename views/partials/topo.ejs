@@ -10,8 +10,7 @@
 </head>
 <body>
 <% if (user && !user.senha_temporaria) {
-  const menu = locals.menu || [];
-  const ativo = (href) => { const h = href.split('?')[0]; return (h === '/rh' || h === '/app') ? (path === h || path === h + '/') : (path === h || path.startsWith(h + '/')); };
+  const menu = locals.menu || { grupos: [], abas: null };
 %>
 <input type="checkbox" id="menu-toggle" class="menu-toggle" aria-hidden="true">
 <header class="topbar">
@@ -25,12 +24,13 @@
 </header>
 <div class="shell">
   <nav class="sidebar" aria-label="Menu principal">
-    <% menu.forEach(([href, rotulo, ic]) => { %>
-      <a href="<%= href %>" class="<%= ativo(href) ? 'active' : '' %>"><%- include('icone', { nome: ic }) %><span><%= rotulo %></span></a>
+    <% menu.grupos.forEach(g => { %>
+      <a href="<%= g.href %>" class="<%= g.ativo ? 'active' : '' %>"><%- include('icone', { nome: g.icone }) %><span><%= g.rotulo %></span></a>
     <% }) %>
   </nav>
   <label for="menu-toggle" class="backdrop"></label>
   <main class="content">
+  <% if (menu.abas) { %><nav class="abas" aria-label="Seções"><% menu.abas.forEach(a => { %><a href="<%= a.href %>" class="<%= a.ativa ? 'ativa' : '' %>" <%= a.ativa ? 'aria-current=page' : '' %>><%= a.rotulo %></a><% }) %></nav><% } %>
 <% } else { %>
 <main class="content content-solo">
 <% } %>

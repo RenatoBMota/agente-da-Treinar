@@ -22,9 +22,10 @@ const r = express.Router();
 
 /** Qual permissão cada rota do RH exige (null = liberada; '__negado' = rota desconhecida). */
 function permissaoDaRota(metodo, caminho) {
-  const [a, , c] = caminho.split('/').filter(Boolean);
+  const [a, b, c] = caminho.split('/').filter(Boolean);
   switch (a) {
     case undefined: return null; // dashboard: redireciona se o usuário não puder vê-lo
+    case 'agendar': return 'rh.agendar';
     case 'calendario': return 'rh.calendario';
     case 'disponibilidade': return 'rh.disponibilidade';
     case 'janelas':
@@ -39,7 +40,7 @@ function permissaoDaRota(metodo, caminho) {
     case 'realizacao': return 'rh.realizacao';
     case 'fornecedores':
       if (c === 'penalidade') return 'rh.penalidades';
-      return c === 'editar' ? 'rh.fornecedores.editar' : ['rh.fornecedores.ver', 'rh.penalidades'];
+      return c === 'editar' || b === 'novo' ? 'rh.fornecedores.editar' : ['rh.fornecedores.ver', 'rh.penalidades'];
     case 'penalidades': return 'rh.penalidades';
     case 'solicitacoes': return 'rh.solicitacoes';
     case 'usuarios': return ['permissoes', 'perfil'].includes(c) ? 'rh.permissoes' : 'rh.usuarios';
@@ -51,6 +52,9 @@ function permissaoDaRota(metodo, caminho) {
   }
 }
 r.use(permissaoPorRota(permissaoDaRota));
+
+// Novo agendamento (em nome de um comprador) e novo fornecedor: mesmo assistente do comprador
+require('./assistente').montar(r, { area: 'rh' });
 const esc = email.esc;
 const naoEncontrado = (res, msg = 'Registro não encontrado.') => res.status(404).render('erro', { titulo: 'Não encontrado', mensagem: msg });
 const id = (req) => parseInt(req.params.id, 10);

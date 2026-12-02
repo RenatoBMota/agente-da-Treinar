@@ -1,10 +1,11 @@
 <%- include('../partials/topo') %>
+<% const P = locals.pref || (user.perfil === 'rh' ? '/rh' : '/app'); %>
 <% const reag = typeof reagendando !== 'undefined' ? reagendando : null; %>
 <h1><%= titulo %></h1>
 <% if (!reag) { %><%- include('../partials/passos', { etapa: 2 }) %><% } else { %>
   <div class="alert alert-info">Escolha a nova data. Data atual: <strong><%= U.dataBr(reag.data) %></strong> (<%= U.hBr(reag.hora_inicio) %>–<%= U.hBr(reag.hora_fim) %>). O reagendamento gera um novo protocolo e um novo comprovante.</div>
 <% } %>
-<p class="muted">Fornecedor: <strong><%= fornecedor.razao_social %></strong> · CNPJ <%= U.formatCnpj(fornecedor.cnpj) %> <% if (!reag) { %>· <a href="/app/agendar">trocar</a><% } %></p>
+<p class="muted">Fornecedor: <strong><%= fornecedor.razao_social %></strong> · CNPJ <%= U.formatCnpj(fornecedor.cnpj) %> <% if (!reag) { %>· <a href="<%= P %>/agendar">trocar</a><% } %></p>
 <div class="grid" style="grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);" id="grid-data">
   <div class="card"><%- include('../partials/calendario', { cal, base, dia, modo: 'selecao' }) %></div>
   <div class="card">

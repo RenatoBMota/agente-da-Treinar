@@ -1,14 +1,15 @@
 <%- include('../partials/topo') %>
+<% const P = locals.pref || (user.perfil === 'rh' ? '/rh' : '/app'); %>
 <h1>Novo agendamento</h1>
 <%- include('../partials/passos', { etapa: 3 }) %>
 <div class="card">
   <div class="grid grid-2">
-    <div><span class="muted small">Fornecedor</span><br><strong><%= fornecedor.razao_social %></strong><br><span class="small muted">CNPJ <%= U.formatCnpj(fornecedor.cnpj) %> · <a href="/app/agendar">trocar</a></span></div>
-    <div><span class="muted small">Data e horário</span><br><%- include('../partials/janela-resumo', { j: janela }) %><br><a class="small" href="/app/agendar/data">trocar</a></div>
+    <div><span class="muted small">Fornecedor</span><br><strong><%= fornecedor.razao_social %></strong><br><span class="small muted">CNPJ <%= U.formatCnpj(fornecedor.cnpj) %> · <a href="<%= P %>/agendar">trocar</a></span></div>
+    <div><span class="muted small">Data e horário</span><br><%- include('../partials/janela-resumo', { j: janela }) %><br><a class="small" href="<%= P %>/agendar/data">trocar</a></div>
   </div>
 </div>
 <%- include('../partials/erros') %>
-<form method="post" action="/app/agendar/dados" class="card" novalidate>
+<form method="post" action="<%= P %>/agendar/dados" class="card" novalidate>
   <%- include('../partials/csrf') %>
   <h2>Dados do treinamento</h2>
   <div class="grid grid-2">
@@ -25,7 +26,14 @@
     <div class="field"><label for="produtos">Produtos envolvidos <span class="hint">(opcional)</span></label><input type="text" id="produtos" name="produtos" value="<%= d.produtos || '' %>"></div>
     <div class="field"><label for="marca">Marca</label><input type="text" id="marca" name="marca" value="<%= d.marca || '' %>"></div>
   </div>
+  <% if (locals.ehRh) { %>
+  <div class="field"><label class="req" for="comprador_id">Comprador responsável</label>
+    <select id="comprador_id" name="comprador_id" required><option value="">Selecione…</option>
+      <% responsaveis.forEach(c => { %><option value="<%= c.id %>" <%= compradorId === c.id ? 'selected' : '' %>><%= c.nome %><%= c.setor ? ' – ' + c.setor : '' %></option><% }) %>
+    </select><span class="hint">Recebe o comprovante, os lembretes e vê o agendamento em "Meus agendamentos".</span></div>
+  <% } else { %>
   <p class="small muted">Comprador responsável: <strong><%= user.nome %></strong> (preenchido automaticamente)</p>
-  <div class="actions" style="display:flex;gap:8px;justify-content:flex-end"><a class="btn btn-sec" href="/app/agendar/data">Voltar</a><button class="btn">Continuar</button></div>
+  <% } %>
+  <div class="actions" style="display:flex;gap:8px;justify-content:flex-end"><a class="btn btn-sec" href="<%= P %>/agendar/data">Voltar</a><button class="btn">Continuar</button></div>
 </form>
 <%- include('../partials/rodape') %>

@@ -51,7 +51,7 @@ function inserir({ janelaId, fornecedorId, compradorId, dados, reagendadoDe = nu
  * Cria a reserva de forma transacional: revalida disponibilidade e penalidade dentro da
  * transação, e o índice único do banco impede duas reservas ativas na mesma janela.
  */
-function criar({ compradorId, fornecedorId, janelaId, dados }) {
+function criar({ compradorId, fornecedorId, janelaId, dados, criadoPor }) {
   const erros = validarDados(dados);
   if (erros.length) throw new RegraError(erros.join(' '));
   try {
@@ -62,7 +62,7 @@ function criar({ compradorId, fornecedorId, janelaId, dados }) {
       const janela = agenda.janelaComAgendamento(janelaId);
       if (!agenda.reservavel(janela)) throw new RegraError('Esta janela não está mais disponível. Escolha outra data ou horário.');
       const id = inserir({ janelaId, fornecedorId, compradorId, dados });
-      comprovante.emitir(id, { motivo: 'Emissão inicial', usuarioId: compradorId });
+      comprovante.emitir(id, { motivo: 'Emissão inicial', usuarioId: criadoPor || compradorId });
       return id;
     });
   } catch (e) {

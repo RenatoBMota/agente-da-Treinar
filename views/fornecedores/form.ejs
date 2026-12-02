@@ -1,11 +1,12 @@
 <%- include('../partials/topo') %>
+<% const P = locals.pref || (user.perfil === 'rh' ? '/rh' : '/app'); %>
 <p class="muted small mt0"><a href="<%= voltar %>">← Voltar</a></p>
 <h1><%= titulo %></h1>
 <%- include('../partials/erros') %>
 <% if (duplicado) { %>
   <div class="alert alert-info">Fornecedor já cadastrado: <strong><%= duplicado.razao_social %></strong>.
     <% if (origem === 'agendar') { %>
-      <form method="post" action="/app/agendar/fornecedor" class="inline"><%- include('../partials/csrf') %><input type="hidden" name="fornecedor_id" value="<%= duplicado.id %>"><button class="btn btn-sm">Usar este fornecedor</button></form>
+      <form method="post" action="<%= P %>/agendar/fornecedor" class="inline"><%- include('../partials/csrf') %><input type="hidden" name="fornecedor_id" value="<%= duplicado.id %>"><button class="btn btn-sm">Usar este fornecedor</button></form>
     <% } else { %><a href="<%= user.perfil === 'rh' ? '/rh' : '/app' %>/fornecedores/<%= duplicado.id %>">Ver cadastro</a><% } %>
   </div>
 <% } %>

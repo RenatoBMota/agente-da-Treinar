@@ -52,109 +52,8 @@ r.get('/calendario', (req, res) => {
   res.render('comprador/calendario', { titulo: 'Calendário', cal, dia, janelasDia });
 });
 
-// ---------- Novo agendamento (assistente em etapas) ----------
-const rascunho = (req) => (req.session.rascunho ||= {});
-
-r.get('/agendar', (req, res) => {
-  if (req.query.novo) req.session.rascunho = {};
-  const q = String(req.query.q || '');
-  const lista = q ? fornecedores.buscar(q) : fornecedores.buscar('').slice(0, 30);
-  res.render('comprador/agendar-fornecedor', { titulo: 'Novo agendamento', q, lista, rasc: rascunho(req), bloqueio: null });
-});
-
-r.get('/agendar/janela/:id', (req, res) => {
-  const j = agenda.janelaComAgendamento(parseInt(req.params.id, 10));
-  if (!agenda.reservavel(j)) { req.flash('erro', 'Esta janela não está disponível.'); return res.redirect('/app/calendario'); }
-  req.session.rascunho = { janelaId: j.id };
-  res.redirect('/app/agendar');
-});
-
-r.post('/agendar/fornecedor', (req, res) => {
-  const f = fornecedores.obter(parseInt(req.body.fornecedor_id, 10));
-  if (!f) { req.flash('erro', 'Selecione um fornecedor.'); return res.redirect('/app/agendar'); }
-  const p = penalidades.ativaPorCnpj(f.cnpj);
-  if (p) {
-    return res.status(409).render('comprador/agendar-fornecedor', {
-      titulo: 'Novo agendamento', q: f.razao_social, lista: [f], rasc: rascunho(req), bloqueio: { fornecedor: f, penalidade: p },
-    });
-  }
-  const rs = rascunho(req);
-  rs.fornecedorId = f.id;
-  const j = rs.janelaId ? agenda.janelaComAgendamento(rs.janelaId) : null;
-  res.redirect(agenda.reservavel(j) ? '/app/agendar/dados' : '/app/agendar/data');
-});
-
-r.get('/agendar/data', (req, res) => {
-  const rs = rascunho(req);
-  if (!rs.fornecedorId) return res.redirect('/app/agendar');
-  const { ano, mes, dia } = mesDaQuery(req.query);
-  const cal = agenda.calendarioMes(ano, mes, { perfil: 'comprador', usuarioId: req.user.id });
-  const janelasDia = dia ? agenda.janelasDisponiveisNoDia(dia) : [];
-  res.render('comprador/agendar-data', { titulo: 'Novo agendamento', cal, dia, janelasDia, fornecedor: fornecedores.obter(rs.fornecedorId), acao: '/app/agendar/janela', base: '/app/agendar/data' });
-});
-
-r.post('/agendar/janela', (req, res) => {
-  const rs = rascunho(req);
-  const j = agenda.janelaComAgendamento(parseInt(req.body.janela_id, 10));
-  if (!agenda.reservavel(j)) { req.flash('erro', 'Esta janela não está mais disponível.'); return res.redirect('/app/agendar/data'); }
-  rs.janelaId = j.id;
-  res.redirect(rs.fornecedorId ? '/app/agendar/dados' : '/app/agendar');
-});
-
-function contextoRascunho(req) {
-  const rs = rascunho(req);
-  const fornecedor = rs.fornecedorId ? fornecedores.obter(rs.fornecedorId) : null;
-  const janela = rs.janelaId ? agenda.janelaComAgendamento(rs.janelaId) : null;
-  if (janela) janela.turmas = U.turmasDaJanela(janela);
-  return { rs, fornecedor, janela };
-}
-
-r.get('/agendar/dados', (req, res) => {
-  const { rs, fornecedor, janela } = contextoRascunho(req);
-  if (!fornecedor) return res.redirect('/app/agendar');
-  if (!agenda.reservavel(janela)) return res.redirect('/app/agendar/data');
-  res.render('comprador/agendar-dados', { titulo: 'Novo agendamento', fornecedor, janela, d: rs.dados || { marca: fornecedor.marca || '' }, erros: [], categorias: config.categorias() });
-});
-
-r.post('/agendar/dados', (req, res) => {
-  const { rs, fornecedor, janela } = contextoRascunho(req);
-  if (!fornecedor || !janela) return res.redirect('/app/agendar');
-  const d = Object.fromEntries(['tema', 'categoria', 'descricao', 'objetivo', 'conteudo', 'produtos', 'marca'].map((c) => [c, String(req.body[c] || '').trim()]));
-  const erros = ags.validarDados(d);
-  if (erros.length) return res.status(400).render('comprador/agendar-dados', { titulo: 'Novo agendamento', fornecedor, janela, d, erros, categorias: config.categorias() });
-  rs.dados = d;
-  res.redirect('/app/agendar/confirmar');
-});
-
-r.get('/agendar/confirmar', (req, res) => {
-  const { rs, fornecedor, janela } = contextoRascunho(req);
-  if (!fornecedor || !janela || !rs.dados) return res.redirect('/app/agendar');
-  const informativo = comprovante.renderInformativo(config.informativoAtual().texto, janela);
-  res.render('comprador/agendar-confirmar', { titulo: 'Confirmar agendamento', fornecedor, janela, d: rs.dados, informativo, erro: null, disponivel: agenda.reservavel(janela) });
-});
-
-r.post('/agendar/confirmar', (req, res) => {
-  const { rs, fornecedor, janela } = contextoRascunho(req);
-  if (!fornecedor || !janela || !rs.dados) return res.redirect('/app/agendar');
-  const renderErro = (erro) => res.status(409).render('comprador/agendar-confirmar', {
-    titulo: 'Confirmar agendamento', fornecedor, janela, d: rs.dados, erro, disponivel: agenda.reservavel(agenda.janelaComAgendamento(janela.id)),
-    informativo: comprovante.renderInformativo(config.informativoAtual().texto, janela),
-  });
-  if (req.body.aceite !== '1') return renderErro('É necessário confirmar os dados e aceitar as orientações do treinamento.');
-  try {
-    const id = ags.criar({ compradorId: req.user.id, fornecedorId: fornecedor.id, janelaId: janela.id, dados: rs.dados });
-    delete req.session.rascunho;
-    const ag = ags.buscar(id);
-    audit(req, 'agendamento_criado', 'agendamento', id, { protocolo: ag.protocolo, fornecedor: fornecedor.cnpj, data: ag.data });
-    audit(req, 'comprovante_emitido', 'agendamento', id, { versao: 1 });
-    notificacoes.confirmado(id);
-    req.flash('sucesso', `Agendamento confirmado! Protocolo ${ag.protocolo}. O comprovante foi gerado e enviado por e-mail.`);
-    res.redirect(`/app/agendamentos/${id}`);
-  } catch (e) {
-    if (!e.regra) throw e;
-    renderErro(e.message);
-  }
-});
+// ---------- Novo agendamento e novo fornecedor (compartilhados com o RH) ----------
+require('./assistente').montar(r, { area: 'app' });
 
 // ---------- Meus agendamentos ----------
 r.get('/agendamentos', (req, res) => {
@@ -262,28 +161,6 @@ r.get('/fornecedores', (req, res) => {
   const q = String(req.query.q || '');
   const lista = fornecedores.buscar(q).map((f) => ({ ...f, penalidade: penalidades.ativaPorCnpj(f.cnpj) }));
   res.render('fornecedores/lista', { titulo: 'Fornecedores', q, lista, base: '/app/fornecedores' });
-});
-
-r.get('/fornecedores/novo', (req, res) => {
-  res.render('fornecedores/form', { titulo: 'Novo fornecedor', d: {}, erros: [], acao: '/app/fornecedores/novo', voltar: req.query.voltar === 'agendar' ? '/app/agendar' : '/app/fornecedores', origem: req.query.voltar || '', duplicado: null });
-});
-
-r.post('/fornecedores/novo', (req, res) => {
-  const d = fornecedores.normalizar(req.body);
-  const { erros, duplicado } = fornecedores.validar(d);
-  const origem = req.body.origem || '';
-  if (erros.length) {
-    return res.status(400).render('fornecedores/form', { titulo: 'Novo fornecedor', d, erros, acao: '/app/fornecedores/novo', voltar: origem === 'agendar' ? '/app/agendar' : '/app/fornecedores', origem, duplicado });
-  }
-  const id = fornecedores.criar(d, req.user.id);
-  audit(req, 'fornecedor_criado', 'fornecedor', id, { cnpj: d.cnpj, razao_social: d.razao_social });
-  req.flash('sucesso', 'Fornecedor cadastrado.');
-  if (origem === 'agendar') {
-    rascunho(req).fornecedorId = id;
-    const j = rascunho(req).janelaId ? agenda.janelaComAgendamento(rascunho(req).janelaId) : null;
-    return res.redirect(agenda.reservavel(j) ? '/app/agendar/dados' : '/app/agendar/data');
-  }
-  res.redirect(`/app/fornecedores/${id}`);
 });
 
 r.get('/fornecedores/:id', (req, res) => {

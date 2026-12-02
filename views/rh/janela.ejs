@@ -5,6 +5,7 @@
     <h1>Janela de <%= U.dataBr(j.data) %> <span class="badge s-<%= j.situacao %>"><%= rot[j.situacao] %></span></h1>
     <p class="muted mt0"><%= U.diaSemana(j.data) %> · <%= U.TURNOS[j.turno] %> · <%= U.hBr(j.hora_inicio) %>–<%= U.hBr(j.hora_fim) %></p></div>
   <div class="actions">
+    <% if (j.situacao === 'disponivel' && pode('rh.agendar')) { %><a class="btn" href="/rh/agendar/janela/<%= j.id %>">Agendar nesta janela</a><% } %>
     <% if (j.status === 'disponivel' && pode('rh.bloqueios')) { %><a class="btn btn-perigo" href="/rh/janelas/<%= j.id %>/bloquear">Bloquear janela</a><% } %>
     <% if (j.status === 'bloqueado' && pode('rh.bloqueios')) { %><form method="post" action="/rh/janelas/<%= j.id %>/desbloquear" class="inline"><%- include('../partials/csrf') %><button class="btn">Desbloquear</button></form><% } %>
   </div>

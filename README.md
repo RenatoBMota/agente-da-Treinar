@@ -69,12 +69,13 @@ Sem SMTP configurado, os e-mails ficam registrados como "simulado" em **Configur
 - Bloqueio e reativação de usuários.
 - Limite de tentativas de login, proteção CSRF e senhas com bcrypt.
 
-**RH**
+**RH** (menu agrupado em Dashboard, Janelas, Agendamentos, Fornecedores, Relatórios e Configurações, com abas dentro de cada grupo)
 - Dashboard com os indicadores da especificação.
 - Calendário mensal colorido por status (com texto e legenda, para acessibilidade).
 - Disponibilidade única ou recorrente, com **prévia** que respeita feriados, conflitos e datas passadas. A configuração inicial vem dos parâmetros: 2 turmas, 15h30–16h30 e 16h40–17h40, 15 participantes.
 - Bloqueio e desbloqueio de janelas com motivo. Se a janela tiver reserva, o RH precisa decidir explicitamente, e comprador e fornecedor são notificados.
-- Agendamentos: confirmar, cancelar com justificativa, reagendar e reemitir comprovante.
+- Agendamentos: criar (próprio ou em nome de um comprador), confirmar, cancelar com justificativa, reagendar e reemitir comprovante.
+- Cadastro de fornecedores também pelo RH.
 - Controle de realização, com participantes por turma, treinador e observações.
 - Fornecedores com histórico de alterações.
 - Penalidades: automáticas, manuais e remoção com justificativa.

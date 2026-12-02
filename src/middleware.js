@@ -77,7 +77,7 @@ function carregarUsuario(req, res, next) {
     req.user.perfilObj = permissoes.perfilDoUsuario(req.user);
   }
   res.locals.user = req.user;
-  res.locals.menu = req.user ? permissoes.MENU[req.user.perfil].filter((m) => !m[3] || req.user.permissoes.has(m[3])) : [];
+  res.locals.menu = req.user ? permissoes.montarMenu(req.user, req.user.permissoes, req.path) : { grupos: [], abas: null };
   res.locals.pode = (chave) => !!(req.user && req.user.permissoes.has(chave));
   res.locals.U = U;
   res.locals.path = req.path;

@@ -45,3 +45,9 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 });
+
+// Abas: no celular, rola a barra até a aba ativa
+(() => {
+  const ativa = document.querySelector('.abas a.ativa');
+  if (ativa) { const nav = ativa.parentElement; nav.scrollLeft = ativa.offsetLeft - (nav.clientWidth - ativa.offsetWidth) / 2; }
+})();

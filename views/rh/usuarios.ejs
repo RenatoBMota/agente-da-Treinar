@@ -1,5 +1,5 @@
 <%- include('../partials/topo') %>
-<div class="page-head"><div><h1>Usuários</h1><p class="muted mt0"><%= lista.length %> usuário(s)</p></div><div class="actions"><% if (pode('rh.permissoes')) { %><a class="btn btn-sec" href="/rh/perfis">Perfis e permissões</a><% } %><a class="btn" href="/rh/usuarios/novo">+ Novo usuário</a></div></div>
+<div class="page-head"><div><h1>Usuários</h1><p class="muted mt0"><%= lista.length %> usuário(s)</p></div><div class="actions"><a class="btn" href="/rh/usuarios/novo">+ Novo usuário</a></div></div>
 <div class="card">
   <form method="get" class="filters mb">
     <div class="field grow"><label for="q">Nome ou e-mail</label><input type="search" id="q" name="q" value="<%= f.q %>"></div>

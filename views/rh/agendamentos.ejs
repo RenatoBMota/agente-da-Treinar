@@ -1,6 +1,6 @@
 <%- include('../partials/topo') %>
 <div class="page-head"><div><h1>Agendamentos</h1><p class="muted mt0"><%= lista.length %> registro(s)</p></div>
-  <div class="actions"><% if (analise) { %><a class="btn btn-sec" href="/rh/agendamentos">Ver todos</a><% } else { %><a class="btn btn-sec" href="/rh/agendamentos?analise=1">Cancelamentos a analisar</a><% } %></div></div>
+  <div class="actions"><% if (analise) { %><a class="btn btn-sec" href="/rh/agendamentos">Ver todos</a><% } else { %><a class="btn btn-sec" href="/rh/agendamentos?analise=1">Cancelamentos a analisar</a><% } %><% if (pode('rh.agendar')) { %><a class="btn" href="/rh/agendar?novo=1">+ Novo agendamento</a><% } %></div></div>
 <div class="card">
   <form method="get" class="filters mb">
     <div class="field"><label for="protocolo">Protocolo</label><input type="text" id="protocolo" name="protocolo" value="<%= f.protocolo %>"></div>

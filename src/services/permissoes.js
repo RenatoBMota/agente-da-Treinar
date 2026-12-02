@@ -15,12 +15,13 @@ const CATALOGO = [
   ] },
   { area: 'rh', grupo: 'Agendamentos', itens: [
     ['rh.agendamentos.ver', 'Ver agendamentos e comprovantes'],
+    ['rh.agendar', 'Criar agendamentos (próprios ou em nome de um comprador)'],
     ['rh.agendamentos.gerenciar', 'Confirmar, cancelar, reagendar e reemitir comprovante'],
     ['rh.realizacao', 'Registrar realização dos treinamentos'],
   ] },
   { area: 'rh', grupo: 'Fornecedores', itens: [
     ['rh.fornecedores.ver', 'Ver fornecedores'],
-    ['rh.fornecedores.editar', 'Editar fornecedores'],
+    ['rh.fornecedores.editar', 'Cadastrar e editar fornecedores'],
     ['rh.penalidades', 'Aplicar, analisar e remover penalidades'],
   ] },
   { area: 'rh', grupo: 'Acessos', itens: [
@@ -45,23 +46,75 @@ const AREA_DA_CHAVE = Object.fromEntries(CATALOGO.flatMap((g) => g.itens.map(([k
 const chavesDaArea = (area) => CATALOGO.filter((g) => g.area === area).flatMap((g) => g.itens.map(([k]) => k));
 const AREAS = { rh: 'RH (administração)', comprador: 'Comprador' };
 
-/** Menus laterais: [link, rótulo, ícone, permissão exigida (null = sempre visível)]. */
+/**
+ * Menu lateral em grupos. Cada grupo vira um item do menu; quando tem mais de uma aba
+ * visível, as abas aparecem no topo da página. Aba: [link, rótulo, permissão (null = livre)].
+ * `extras`: outros caminhos que também pertencem ao grupo (ex.: detalhe de uma janela).
+ */
 const MENU = {
   rh: [
-    ['/rh', 'Dashboard', 'grid', 'rh.dashboard'], ['/rh/calendario', 'Calendário', 'cal', 'rh.calendario'],
-    ['/rh/disponibilidade', 'Disponibilidade', 'plus', 'rh.disponibilidade'], ['/rh/bloqueios', 'Bloqueio de janelas', 'lock', 'rh.bloqueios'],
-    ['/rh/agendamentos', 'Agendamentos', 'list', 'rh.agendamentos.ver'], ['/rh/fornecedores', 'Fornecedores', 'box', 'rh.fornecedores.ver'],
-    ['/rh/penalidades', 'Penalidades', 'alert', 'rh.penalidades'], ['/rh/realizacao', 'Controle de realização', 'check', 'rh.realizacao'],
-    ['/rh/solicitacoes', 'Solicitações de acesso', 'inbox', 'rh.solicitacoes'], ['/rh/usuarios', 'Usuários', 'users', 'rh.usuarios'],
-    ['/rh/perfis', 'Perfis e permissões', 'shield', 'rh.permissoes'], ['/rh/relatorios', 'Relatórios', 'chart', 'rh.relatorios'],
-    ['/rh/configuracoes', 'Configurações', 'gear', 'rh.configuracoes'], ['/rh/auditoria', 'Histórico de auditoria', 'clock', 'rh.auditoria'],
+    { rotulo: 'Dashboard', icone: 'grid', abas: [['/rh', 'Dashboard', 'rh.dashboard']] },
+    { rotulo: 'Janelas', icone: 'cal', extras: ['/rh/janelas'], abas: [
+      ['/rh/calendario', 'Calendário', 'rh.calendario'],
+      ['/rh/disponibilidade', 'Disponibilidade', 'rh.disponibilidade'],
+      ['/rh/bloqueios', 'Bloqueios', 'rh.bloqueios'],
+    ] },
+    { rotulo: 'Agendamentos', icone: 'list', abas: [
+      ['/rh/agendamentos', 'Agendamentos', 'rh.agendamentos.ver'],
+      ['/rh/agendar?novo=1', 'Novo agendamento', 'rh.agendar'],
+      ['/rh/realizacao', 'Controle de realização', 'rh.realizacao'],
+    ] },
+    { rotulo: 'Fornecedores', icone: 'box', abas: [
+      ['/rh/fornecedores', 'Cadastro', 'rh.fornecedores.ver'],
+      ['/rh/penalidades', 'Penalidades', 'rh.penalidades'],
+    ] },
+    { rotulo: 'Relatórios', icone: 'chart', abas: [['/rh/relatorios', 'Relatórios', 'rh.relatorios']] },
+    { rotulo: 'Configurações', icone: 'gear', abas: [
+      ['/rh/configuracoes', 'Parâmetros', 'rh.configuracoes'],
+      ['/rh/configuracoes/informativo', 'Informativo', 'rh.configuracoes'],
+      ['/rh/configuracoes/feriados', 'Feriados', 'rh.configuracoes'],
+      ['/rh/configuracoes/emails', 'E-mails enviados', 'rh.configuracoes'],
+      ['/rh/usuarios', 'Usuários', 'rh.usuarios'],
+      ['/rh/solicitacoes', 'Solicitações de acesso', 'rh.solicitacoes'],
+      ['/rh/perfis', 'Perfis e permissões', 'rh.permissoes'],
+      ['/rh/auditoria', 'Auditoria', 'rh.auditoria'],
+    ] },
   ],
   comprador: [
-    ['/app', 'Início', 'grid', null], ['/app/agendar?novo=1', 'Novo agendamento', 'plus', 'app.agendar'],
-    ['/app/calendario', 'Calendário', 'cal', null], ['/app/agendamentos', 'Meus agendamentos', 'list', null],
-    ['/app/fornecedores', 'Fornecedores', 'box', null], ['/app/meus-dados', 'Meus dados', 'user', null],
+    { rotulo: 'Início', icone: 'grid', abas: [['/app', 'Início', null]] },
+    { rotulo: 'Agendamentos', icone: 'list', abas: [
+      ['/app/agendamentos', 'Meus agendamentos', null],
+      ['/app/agendar?novo=1', 'Novo agendamento', 'app.agendar'],
+      ['/app/calendario', 'Calendário', null],
+    ] },
+    { rotulo: 'Fornecedores', icone: 'box', abas: [['/app/fornecedores', 'Fornecedores', null]] },
+    { rotulo: 'Meus dados', icone: 'user', abas: [['/app/meus-dados', 'Meus dados', null]] },
   ],
 };
+
+/** Quanto do caminho atual um link cobre (0 = não cobre). Usa o prefixo mais longo. */
+function cobertura(href, caminho) {
+  const h = href.split('?')[0];
+  if (h === '/rh' || h === '/app') return caminho === h || caminho === `${h}/` ? h.length : 0;
+  return caminho === h || caminho.startsWith(`${h}/`) ? h.length : 0;
+}
+
+/** Menu do usuário: grupos visíveis e as abas do grupo da página atual. */
+function montarMenu(u, permissoes, caminho) {
+  const grupos = MENU[u.perfil].map((g) => {
+    const abas = g.abas.filter((a) => !a[2] || permissoes.has(a[2])).map(([href, rotulo]) => ({ href, rotulo, cob: cobertura(href, caminho) }));
+    const cobExtra = Math.max(0, ...(g.extras || []).map((e) => cobertura(e, caminho)));
+    return { rotulo: g.rotulo, icone: g.icone, abas, href: abas[0] && abas[0].href, cob: Math.max(cobExtra, ...abas.map((a) => a.cob), 0) };
+  }).filter((g) => g.abas.length);
+  const melhor = Math.max(0, ...grupos.map((g) => g.cob));
+  const atual = melhor ? grupos.find((g) => g.cob === melhor) : null;
+  if (atual) {
+    atual.ativo = true;
+    const m = Math.max(0, ...atual.abas.map((a) => a.cob));
+    for (const a of atual.abas) a.ativa = m > 0 && a.cob === m;
+  }
+  return { grupos, abas: atual && atual.abas.length > 1 ? atual.abas : null };
+}
 
 // ---------- Perfis ----------
 const perfilBase = (area) => get('SELECT * FROM perfis WHERE sistema = ?', area === 'rh' ? 'admin' : 'comprador');
@@ -128,14 +181,14 @@ function listarPerfis() {
 
 /** Primeira página que o usuário pode abrir (usada quando ele não tem acesso ao dashboard). */
 function primeiraPagina(u, permissoes) {
-  const item = MENU[u.perfil].find((m) => !m[3] || permissoes.has(m[3]));
-  return item ? item[0] : null;
+  const aba = MENU[u.perfil].flatMap((g) => g.abas).find((a) => !a[2] || permissoes.has(a[2]));
+  return aba ? aba[0] : null;
 }
 
 garantirPerfisBase();
 
 module.exports = {
-  CATALOGO, ROTULOS, AREAS, MENU, AREA_DA_CHAVE, chavesDaArea, perfilBase, perfilPorId, perfilDoUsuario,
+  CATALOGO, ROTULOS, AREAS, MENU, montarMenu, AREA_DA_CHAVE, chavesDaArea, perfilBase, perfilPorId, perfilDoUsuario,
   permissoesDoPerfil, excecoesDoUsuario, efetivas, gestoresAtivos, protegido, PermissaoError, listarPerfis,
   primeiraPagina, garantirPerfisBase,
 };

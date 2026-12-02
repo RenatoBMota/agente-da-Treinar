@@ -2,7 +2,7 @@
 <% const rh = user.perfil === 'rh'; %>
 <div class="page-head">
   <div><h1>Fornecedores</h1><p class="muted mt0">Cadastro único e compartilhado entre os compradores.</p></div>
-  <% if (!rh && pode('app.fornecedores')) { %><div class="actions"><a class="btn" href="/app/fornecedores/novo">+ Novo fornecedor</a></div><% } %>
+  <% if (pode(rh ? 'rh.fornecedores.editar' : 'app.fornecedores')) { %><div class="actions"><a class="btn" href="<%= rh ? '/rh' : '/app' %>/fornecedores/novo">+ Novo fornecedor</a></div><% } %>
 </div>
 <div class="card">
   <form method="get" class="filters mb">
