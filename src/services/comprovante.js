@@ -7,8 +7,8 @@ const config = require('./config');
 const { BASE_URL } = require('./email');
 
 function dadosAgendamento(id) {
-  return get(
-    `SELECT a.*, j.data, j.turno, j.hora_inicio, j.hora_fim, j.duracao_min, j.intervalo_min, j.qtd_turmas, j.capacidade, j.filial_id,
+  return U.ajustarTurmas(get(
+    `SELECT a.*, j.data, j.turno, j.hora_inicio, j.hora_fim, j.duracao_min, j.intervalo_min, MIN(COALESCE(a.turmas_escolhidas, j.qtd_turmas), j.qtd_turmas) AS qtd_turmas, j.qtd_turmas AS janela_turmas, j.capacidade, j.filial_id,
             fl.nome AS filial_nome, fl.cidade AS filial_cidade, fl.endereco AS filial_endereco,
             f.razao_social, f.nome_fantasia, f.cnpj, f.email AS fornecedor_email, f.representante, f.treinador, f.telefone AS fornecedor_telefone, f.marca AS fornecedor_marca,
             u.nome AS comprador_nome, u.email AS comprador_email, u.telefone AS comprador_telefone
@@ -18,7 +18,7 @@ function dadosAgendamento(id) {
        JOIN fornecedores f ON f.id = a.fornecedor_id
        JOIN usuarios u ON u.id = a.comprador_id
       WHERE a.id = ?`, id,
-  );
+  ));
 }
 
 /** Substitui os marcadores do informativo pelos dados efetivamente cadastrados para o treinamento. */

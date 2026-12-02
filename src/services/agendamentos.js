@@ -36,13 +36,19 @@ function validarDados(d) {
   return erros;
 }
 
-function inserir({ janelaId, fornecedorId, compradorId, dados, reagendadoDe = null }) {
+/** Quantidade de turmas escolhida, limitada ao que a janela oferece (padrão: todas). */
+function turmasValidas(turmas, janela) {
+  const n = parseInt(turmas, 10);
+  return n >= 1 && n <= janela.qtd_turmas ? n : janela.qtd_turmas;
+}
+
+function inserir({ janelaId, fornecedorId, compradorId, dados, turmas, reagendadoDe = null }) {
   const r = run(
     `INSERT INTO agendamentos (protocolo, janela_id, fornecedor_id, comprador_id, tema, categoria, descricao, objetivo, conteudo, produtos, marca,
-                               aceite_em, consulta_token, reagendado_de)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now','localtime'), ?, ?)`,
+                               aceite_em, consulta_token, reagendado_de, turmas_escolhidas)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now','localtime'), ?, ?, ?)`,
     novoProtocolo(), janelaId, fornecedorId, compradorId,
-    ...CAMPOS.map((c) => String(dados[c] || '').trim() || null), U.token(18), reagendadoDe,
+    ...CAMPOS.map((c) => String(dados[c] || '').trim() || null), U.token(18), reagendadoDe, turmas,
   );
   return Number(r.lastInsertRowid);
 }
@@ -51,7 +57,7 @@ function inserir({ janelaId, fornecedorId, compradorId, dados, reagendadoDe = nu
  * Cria a reserva de forma transacional: revalida disponibilidade e penalidade dentro da
  * transação, e o índice único do banco impede duas reservas ativas na mesma janela.
  */
-function criar({ compradorId, fornecedorId, janelaId, dados, criadoPor }) {
+function criar({ compradorId, fornecedorId, janelaId, dados, criadoPor, turmas }) {
   const erros = validarDados(dados);
   if (erros.length) throw new RegraError(erros.join(' '));
   try {
@@ -60,8 +66,11 @@ function criar({ compradorId, fornecedorId, janelaId, dados, criadoPor }) {
       if (!fornecedor) throw new RegraError('Fornecedor não encontrado.');
       verificarPenalidade(fornecedor);
       const janela = agenda.janelaComAgendamento(janelaId);
-      if (!agenda.reservavel(janela)) throw new RegraError('Esta janela não está mais disponível. Escolha outra data ou horário.');
-      const id = inserir({ janelaId, fornecedorId, compradorId, dados });
+      if (!agenda.reservavel(janela)) {
+        if (janela && !janela.ag_id && agenda.diaOcupado(janela.filial_id, janela.data)) throw new RegraError('Já existe um fornecedor agendado nesta filial neste dia. Cada filial recebe apenas um fornecedor por dia. Escolha outra data.');
+        throw new RegraError('Esta janela não está mais disponível. Escolha outra data ou horário.');
+      }
+      const id = inserir({ janelaId, fornecedorId, compradorId, dados, turmas: turmasValidas(turmas, janela) });
       comprovante.emitir(id, { motivo: 'Emissão inicial', usuarioId: criadoPor || compradorId });
       return id;
     });
@@ -149,12 +158,15 @@ function reagendar({ agendamentoId, usuario, novaJanelaId }) {
       if (Number(novaJanelaId) === ag.janela_id) throw new RegraError('Selecione uma janela diferente da atual.');
       verificarPenalidade({ razao_social: ag.razao_social, cnpj: ag.cnpj });
       const nova = agenda.janelaComAgendamento(novaJanelaId);
-      if (!agenda.reservavel(nova)) throw new RegraError('A nova janela não está disponível.');
+      if (!agenda.reservavel(nova, ag.id)) {
+        if (nova && !nova.ag_id && agenda.diaOcupado(nova.filial_id, nova.data, ag.id)) throw new RegraError('Já existe um fornecedor agendado nesta filial neste dia. Escolha outra data.');
+        throw new RegraError('A nova janela não está disponível.');
+      }
       run(
         `UPDATE agendamentos SET status = 'reagendado', motivo_cancelamento = 'Reagendado', atualizado_em = datetime('now','localtime') WHERE id = ?`,
         ag.id,
       );
-      const novoId = inserir({ janelaId: nova.id, fornecedorId: ag.fornecedor_id, compradorId: ag.comprador_id, dados: ag, reagendadoDe: ag.id });
+      const novoId = inserir({ janelaId: nova.id, fornecedorId: ag.fornecedor_id, compradorId: ag.comprador_id, dados: ag, turmas: turmasValidas(ag.turmas_escolhidas ?? ag.qtd_turmas, nova), reagendadoDe: ag.id });
       run('UPDATE agendamentos SET reagendado_para = ? WHERE id = ?', novoId, ag.id);
       comprovante.emitir(ag.id, { motivo: 'Reagendamento (versão anterior encerrada)', usuarioId: usuario.id });
       comprovante.emitir(novoId, { motivo: `Reagendamento do protocolo ${ag.protocolo}`, usuarioId: usuario.id });
@@ -219,7 +231,7 @@ function listar(f = {}) {
   if (f.filialIds) where.push(require('./filiais').sqlIn('j.filial_id', f.filialIds));
   if (f.pendenteAnalise) { where.push("a.cancelamento_situacao = 'fora_do_prazo'"); }
   const rows = all(
-    `SELECT a.*, j.data, j.hora_inicio, j.hora_fim, j.qtd_turmas, j.duracao_min, j.intervalo_min, j.capacidade, j.turno,
+    `SELECT a.*, j.data, j.hora_inicio, j.hora_fim, MIN(COALESCE(a.turmas_escolhidas, j.qtd_turmas), j.qtd_turmas) AS qtd_turmas, j.qtd_turmas AS janela_turmas, j.duracao_min, j.intervalo_min, j.capacidade, j.turno,
             f.razao_social, f.nome_fantasia, f.cnpj, f.marca AS fornecedor_marca, u.nome AS comprador_nome,
             j.filial_id, fl.nome AS filial_nome
        FROM agendamentos a
@@ -231,6 +243,7 @@ function listar(f = {}) {
       ORDER BY j.data ${f.ordem === 'asc' ? 'ASC' : 'DESC'}, j.hora_inicio`, ...p,
   );
   for (const r of rows) {
+    U.ajustarTurmas(r);
     r.participantes_lista = r.participantes ? JSON.parse(r.participantes) : null;
     r.total_participantes = r.participantes_lista ? r.participantes_lista.reduce((a, b) => a + b, 0) : null;
   }

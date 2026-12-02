@@ -135,10 +135,10 @@ r.get('/agendamentos/:id/reagendar', (req, res) => {
   }
   const { ano, mes, dia } = mesDaQuery(req.query);
   const ffR = filiais.filtro(req.user, '');
-  const cal = agenda.calendarioMes(ano, mes, { perfil: 'comprador', usuarioId: req.user.id, filialIds: ffR.ids });
+  const cal = agenda.calendarioMes(ano, mes, { perfil: 'comprador', usuarioId: req.user.id, filialIds: ffR.ids, ignorarAgId: ag.id });
   cal.multi = ffR.multi;
   res.render('comprador/agendar-data', {
-    titulo: `Reagendar ${ag.protocolo}`, cal, dia, janelasDia: dia ? agenda.janelasDisponiveisNoDia(dia, ffR.ids) : [],
+    titulo: `Reagendar ${ag.protocolo}`, cal, dia, janelasDia: dia ? agenda.janelasDisponiveisNoDia(dia, ffR.ids, ag.id) : [],
     fornecedor: fornecedores.obter(ag.fornecedor_id), reagendando: ag,
     acao: `/app/agendamentos/${ag.id}/reagendar`, base: `/app/agendamentos/${ag.id}/reagendar`,
   });

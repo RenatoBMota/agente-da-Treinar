@@ -13,6 +13,7 @@
     if (j.situacao === 'bloqueado') return comFilial(`${h} Bloqueado`, j);
     if (j.situacao === 'agendado') return comFilial(modo === 'rh' || j.propria ? `${h} ${j.nome_fantasia || j.razao_social}` : `${h} Ocupado`, j);
     if (j.situacao === 'encerrado') return comFilial(`${h} Encerrado`, j);
+    if (j.situacao === 'dia_ocupado') return comFilial(`${h} Indisponível`, j);
     return comFilial(`${h} Livre`, j);
   };
 %>

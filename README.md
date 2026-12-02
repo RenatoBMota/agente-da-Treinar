@@ -89,7 +89,8 @@ Sem SMTP configurado, os e-mails ficam registrados como "simulado" em **Configur
 **Comprador**
 - Painel inicial.
 - Calendário: blocos de horário do RH não aparecem para o comprador, e reservas de outros compradores aparecem só como "Ocupado".
-- Assistente de agendamento em 4 etapas.
+- Assistente de agendamento em 4 etapas. Na etapa de dados, o comprador escolhe quantas turmas vai usar (1 ou 2, até o total da janela). O comprovante, os lembretes, a realização e os relatórios consideram só as turmas escolhidas.
+- **Regra: 1 fornecedor por dia em cada filial.** Depois que um fornecedor agenda, as outras janelas do mesmo dia naquela filial ficam indisponíveis (no calendário do RH aparecem como "Indisponível"). Outras filiais não são afetadas. O próprio agendamento pode ser reagendado para outro horário do mesmo dia.
 - Cadastro de fornecedor centralizado: validação de CNPJ e bloqueio de duplicidade.
 - Meus agendamentos, download e impressão do comprovante, reenvio por e-mail.
 - Cancelamento e reagendamento.

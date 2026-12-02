@@ -112,7 +112,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--primaria-2)
 .s-agendado, .s-pendente { background: var(--azul-bg); color: var(--azul); }
 .s-confirmado, .s-realizado, .s-aprovado, .s-ativa, .s-disponivel, .s-ok, .s-enviado { background: var(--verde-bg); color: var(--verde); }
 .s-cancelado_fornecedor, .s-cancelado_empresa, .s-nao_compareceu, .s-recusado, .s-bloqueado-usr, .s-erro, .s-conflito { background: var(--vermelho-bg); color: var(--vermelho); }
-.s-reagendado, .s-encerrada, .s-removida, .s-bloqueado, .s-passado, .s-encerrado, .s-simulado { background: var(--cinza-bg); color: var(--cinza); }
+.s-reagendado, .s-encerrada, .s-removida, .s-bloqueado, .s-passado, .s-encerrado, .s-simulado, .s-dia_ocupado { background: var(--cinza-bg); color: var(--cinza); }
 .s-reduzida, .s-feriado { background: var(--amarelo-bg); color: var(--amarelo); }
 
 .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
@@ -169,7 +169,7 @@ span.chip { pointer-events: none; }
 .chip.disponivel { background: var(--verde-bg); color: var(--verde); }
 .chip.agendado { background: var(--azul-bg); color: var(--azul); }
 .chip.bloqueado { background: var(--cinza-bg); color: var(--cinza); }
-.chip.encerrado { background: #f3f4f6; color: var(--suave); }
+.chip.encerrado, .chip.dia_ocupado { background: #f3f4f6; color: var(--suave); }
 .chip.propria { background: var(--azul); color: #fff; }
 .feriado-tag { font-size: .65rem; color: var(--amarelo); font-weight: 600; }
 .legend-cal { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .8rem; margin-top: 10px; }
@@ -249,3 +249,10 @@ iframe.email { width: 100%; height: 520px; border: 1px solid var(--borda); borde
 .chip .filial { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip .filial { opacity: .85; font-size: .65rem; }
 .tag-filial { display: inline-block; font-size: .72rem; font-weight: 700; padding: 1px 7px; border-radius: 4px; background: var(--primaria-clara); color: var(--primaria); white-space: nowrap; }
+
+.opcoes-turmas { display: flex; flex-wrap: wrap; gap: 10px; }
+.opcao-turma { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--borda, #d1d5db); border-radius: 8px; padding: 10px 14px; cursor: pointer; flex: 1 1 200px; }
+.opcao-turma:has(input:checked) { border-color: var(--primaria, #0f3d5e); background: #eff6ff; }
+.opcao-turma input { margin-top: 3px; }
+fieldset.field { border: 0; padding: 0; margin: 0 0 14px; min-width: 0; }
+fieldset.field legend { font-weight: 600; margin-bottom: 6px; padding: 0; }

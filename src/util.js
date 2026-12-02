@@ -73,6 +73,11 @@ function turmasDaJanela(j) {
 function horaFim(horaInicio, duracao, intervalo, qtd) {
   return fromMin(toMin(horaInicio) + qtd * duracao + (qtd - 1) * intervalo);
 }
+/** Agendamento com menos turmas que a janela: o horário de término passa a ser o da última turma escolhida. */
+function ajustarTurmas(ag) {
+  if (ag && ag.janela_turmas && ag.qtd_turmas < ag.janela_turmas) ag.hora_fim = horaFim(ag.hora_inicio, ag.duracao_min, ag.intervalo_min, ag.qtd_turmas);
+  return ag;
+}
 
 const EXTENSO = ['zero', 'uma', 'duas', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez'];
 function extenso(n) {
@@ -125,7 +130,7 @@ const TURNOS = { manha: 'Manhã', tarde: 'Tarde', noite: 'Noite' };
 
 module.exports = {
   isoDate, isoDateTime, parseDate, parseDateTime, addMonths, addDays, toMin, fromMin, hBr, dataBr,
-  diaSemana, DIAS_SEMANA, DIAS_CURTOS, MESES, turmasDaJanela, horaFim, extenso,
+  diaSemana, DIAS_SEMANA, DIAS_CURTOS, MESES, turmasDaJanela, horaFim, ajustarTurmas, extenso,
   soDigitos, cnpjValido, formatCnpj, emailValido, token, sha256, senhaForte,
   STATUS_AGENDAMENTO, STATUS_ATIVOS, TURNOS,
 };

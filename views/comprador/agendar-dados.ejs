@@ -26,6 +26,17 @@
     <div class="field"><label for="produtos">Produtos envolvidos <span class="hint">(opcional)</span></label><input type="text" id="produtos" name="produtos" value="<%= d.produtos || '' %>"></div>
     <div class="field"><label for="marca">Marca</label><input type="text" id="marca" name="marca" value="<%= d.marca || '' %>"></div>
   </div>
+  <% if (janela.janela_turmas > 1) { %>
+  <fieldset class="field"><legend class="req">Quantas turmas?</legend>
+    <div class="opcoes-turmas">
+    <% for (let n = 1; n <= janela.janela_turmas; n++) { const ts = U.turmasDaJanela({ ...janela, qtd_turmas: n }); %>
+      <label class="opcao-turma"><input type="radio" name="turmas" value="<%= n %>" <%= turmasSel === n ? 'checked' : '' %> required>
+        <span><strong><%= n %> turma<%= n > 1 ? 's' : '' %></strong><br><span class="muted small"><%= U.hBr(ts[0].inicio) %>–<%= U.hBr(ts[n - 1].fim) %> · até <%= n * janela.capacidade %> participantes</span></span></label>
+    <% } %>
+    </div>
+    <span class="hint">Com menos turmas, o horário restante fica livre, mas o dia continua reservado para este fornecedor nesta filial.</span>
+  </fieldset>
+  <% } else { %><input type="hidden" name="turmas" value="1"><% } %>
   <% if (locals.ehRh) { %>
   <div class="field"><label class="req" for="comprador_id">Comprador responsável</label>
     <select id="comprador_id" name="comprador_id" required><option value="">Selecione…</option>

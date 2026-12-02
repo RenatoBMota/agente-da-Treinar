@@ -74,6 +74,7 @@ function montar(r, { area }) {
     const j = agenda.janelaComAgendamento(parseInt(req.body.janela_id, 10));
     if (!agenda.reservavel(j) || !filiais.podeAcessar(req.user, j.filial_id)) { req.flash('erro', 'Esta janela não está mais disponível.'); return res.redirect(`${P}/agendar/data`); }
     rs.janelaId = j.id;
+    delete rs.turmas;
     res.redirect(rs.fornecedorId ? `${P}/agendar/dados` : `${P}/agendar`);
   });
 
@@ -81,7 +82,15 @@ function montar(r, { area }) {
     const rs = rascunho(req);
     const fornecedor = rs.fornecedorId ? fornecedores.obter(rs.fornecedorId) : null;
     const janela = rs.janelaId ? agenda.janelaComAgendamento(rs.janelaId) : null;
-    if (janela) janela.turmas = U.turmasDaJanela(janela);
+    if (janela) {
+      // Turmas escolhidas pelo comprador (padrão: todas as da janela)
+      janela.janela_turmas = janela.qtd_turmas;
+      if (rs.turmas >= 1 && rs.turmas < janela.qtd_turmas) {
+        janela.qtd_turmas = rs.turmas;
+        janela.hora_fim = U.horaFim(janela.hora_inicio, janela.duracao_min, janela.intervalo_min, rs.turmas);
+      }
+      janela.turmas = U.turmasDaJanela(janela);
+    }
     const responsavel = ehRh ? responsavelValido(req, rs.compradorId) : null;
     return { rs, fornecedor, janela, responsavel };
   }
@@ -92,7 +101,7 @@ function montar(r, { area }) {
     if (!agenda.reservavel(janela)) return res.redirect(`${P}/agendar/data`);
     tela(res, 'comprador/agendar-dados', {
       titulo: 'Novo agendamento', fornecedor, janela, d: rs.dados || { marca: fornecedor.marca || '' }, erros: [], categorias: config.categorias(),
-      responsaveis: ehRh ? responsaveis(req) : [], compradorId: rs.compradorId || null,
+      responsaveis: ehRh ? responsaveis(req) : [], compradorId: rs.compradorId || null, turmasSel: rs.turmas || janela.janela_turmas,
     });
   });
 
@@ -102,12 +111,15 @@ function montar(r, { area }) {
     const d = Object.fromEntries(['tema', 'categoria', 'descricao', 'objetivo', 'conteudo', 'produtos', 'marca'].map((c) => [c, String(req.body[c] || '').trim()]));
     const erros = ags.validarDados(d);
     const compradorId = parseInt(req.body.comprador_id, 10) || null;
+    const turmas = parseInt(req.body.turmas, 10) || janela.janela_turmas;
+    if (!(turmas >= 1 && turmas <= janela.janela_turmas)) erros.push('Escolha a quantidade de turmas.');
     if (ehRh && !responsavelValido(req, compradorId)) erros.unshift('Selecione o comprador responsável pelo treinamento.');
     if (erros.length) {
       res.status(400);
-      return tela(res, 'comprador/agendar-dados', { titulo: 'Novo agendamento', fornecedor, janela, d, erros, categorias: config.categorias(), responsaveis: ehRh ? responsaveis(req) : [], compradorId });
+      return tela(res, 'comprador/agendar-dados', { titulo: 'Novo agendamento', fornecedor, janela, d, erros, categorias: config.categorias(), responsaveis: ehRh ? responsaveis(req) : [], compradorId, turmasSel: turmas });
     }
     rs.dados = d;
+    rs.turmas = turmas;
     if (ehRh) rs.compradorId = compradorId;
     res.redirect(`${P}/agendar/confirmar`);
   });
@@ -132,7 +144,7 @@ function montar(r, { area }) {
     if (req.body.aceite !== '1') return renderErro('É necessário confirmar os dados e aceitar as orientações do treinamento.');
     try {
       const compradorId = ehRh ? responsavel.id : req.user.id;
-      const id = ags.criar({ compradorId, fornecedorId: fornecedor.id, janelaId: janela.id, dados: rs.dados, criadoPor: req.user.id });
+      const id = ags.criar({ compradorId, fornecedorId: fornecedor.id, janelaId: janela.id, dados: rs.dados, criadoPor: req.user.id, turmas: rs.turmas });
       delete req.session.rascunho;
       const ag = ags.buscar(id);
       audit(req, 'agendamento_criado', 'agendamento', id, {

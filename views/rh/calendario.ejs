@@ -12,7 +12,7 @@
   <% infoDia.janelas.forEach(j => { %>
     <div class="janela-opcao">
       <div><%- include('../partials/janela-resumo', { j }) %>
-        <div class="small mt0"><span class="badge s-<%= j.situacao %>"><%= { disponivel: 'Disponível', agendado: 'Agendado', bloqueado: 'Bloqueado', encerrado: 'Encerrado' }[j.situacao] %></span>
+        <div class="small mt0"><span class="badge s-<%= j.situacao %>"><%= { disponivel: 'Disponível', agendado: 'Agendado', bloqueado: 'Bloqueado', encerrado: 'Encerrado', dia_ocupado: 'Indisponível – já há fornecedor neste dia e filial' }[j.situacao] %></span>
           <% if (j.ag_id) { %> <a href="/rh/agendamentos/<%= j.ag_id %>"><%= j.protocolo %></a> · <%= j.razao_social %> · <%= j.tema %><% } %>
           <% if (j.status === 'bloqueado') { %> <span class="muted">Motivo: <%= j.motivo_bloqueio %></span><% } %></div></div>
       <a class="btn btn-sm btn-sec" href="/rh/janelas/<%= j.id %>">Gerenciar</a>

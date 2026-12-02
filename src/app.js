@@ -32,7 +32,7 @@ function criarApp() {
   // Consulta pública via QR Code: mostra só o essencial, sem dados pessoais
   app.get('/consulta/:token', (req, res) => {
     const ag = get(
-      `SELECT a.protocolo, a.status, a.tema, j.data, j.hora_inicio, j.duracao_min, j.intervalo_min, j.qtd_turmas, f.razao_social, f.cnpj,
+      `SELECT a.protocolo, a.status, a.tema, j.data, j.hora_inicio, j.duracao_min, j.intervalo_min, MIN(COALESCE(a.turmas_escolhidas, j.qtd_turmas), j.qtd_turmas) AS qtd_turmas, j.qtd_turmas AS janela_turmas, f.razao_social, f.cnpj,
               fl.nome AS filial_nome, fl.cidade AS filial_cidade, fl.endereco AS filial_endereco
          FROM agendamentos a JOIN janelas j ON j.id = a.janela_id JOIN fornecedores f ON f.id = a.fornecedor_id LEFT JOIN filiais fl ON fl.id = j.filial_id
         WHERE a.consulta_token = ?`, String(req.params.token),

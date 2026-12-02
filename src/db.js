@@ -240,6 +240,7 @@ CREATE TABLE IF NOT EXISTS sessoes (
 // Migrações de bancos criados por versões anteriores
 const colunas = (t) => db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name);
 if (!colunas('usuarios').includes('perfil_id')) db.exec('ALTER TABLE usuarios ADD COLUMN perfil_id INTEGER REFERENCES perfis(id)');
+if (!colunas('agendamentos').includes('turmas_escolhidas')) db.exec('ALTER TABLE agendamentos ADD COLUMN turmas_escolhidas INTEGER');
 if (!colunas('janelas').includes('filial_id')) db.exec('ALTER TABLE janelas ADD COLUMN filial_id INTEGER REFERENCES filiais(id)');
 // Toda instalação tem ao menos uma filial; janelas antigas passam a pertencer a ela
 if (!db.prepare('SELECT 1 FROM filiais LIMIT 1').get()) db.exec("INSERT INTO filiais (nome) VALUES ('Matriz')");

@@ -25,7 +25,7 @@
       <dt>Filial</dt><dd><%= ag.filial_nome || '-' %><% if (ag.filial_endereco || ag.filial_cidade) { %><br><span class="muted small"><%= [ag.filial_endereco, ag.filial_cidade].filter(Boolean).join(' – ') %></span><% } %></dd>
       <dt>Data</dt><dd><%= U.dataBr(ag.data) %> (<%= U.diaSemana(ag.data) %>)</dd>
       <dt>Horários</dt><dd><% turmas.forEach(t => { %><%= t.numero %>ª turma: <%= U.hBr(t.inicio) %>–<%= U.hBr(t.fim) %><br><% }) %></dd>
-      <dt>Turmas / capacidade</dt><dd><%= ag.qtd_turmas %> turma(s) · até <%= ag.capacidade %> participantes cada</dd>
+      <dt>Turmas / capacidade</dt><dd><%= ag.qtd_turmas %> turma(s)<% if (ag.janela_turmas > ag.qtd_turmas) { %> <span class="muted small">(escolhida(s) de <%= ag.janela_turmas %> disponíveis)</span><% } %> · até <%= ag.capacidade %> participantes cada</dd>
       <dt>Comprador</dt><dd><%= ag.comprador_nome %><% if (rh) { %> <span class="muted small">(<%= ag.comprador_email %>)</span><% } %></dd>
       <dt>Agendado em</dt><dd><%= U.dataBr(ag.criado_em) %></dd>
       <% if (ag.cancelado_em) { %><dt>Cancelado em</dt><dd><%= U.dataBr(ag.cancelado_em) %></dd><dt>Motivo</dt><dd><%= ag.motivo_cancelamento %></dd><% } %>

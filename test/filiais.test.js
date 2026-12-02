@@ -64,3 +64,50 @@ test('comprovante traz a filial e o informativo aceita {FILIAL}', () => {
   assert.equal(ags.listar({ filialIds: [matriz] }).length, 0);
   assert.equal(ags.listar({ filialIds: [centro] })[0].filial_nome, 'Centro');
 });
+
+test('cada filial recebe apenas um fornecedor por dia; o reagendamento no mesmo dia continua permitido', () => {
+  const data = U.addDays(U.isoDate(), 30);
+  const j = (filial, hora) => Number(run(`INSERT INTO janelas (filial_id, data, turno, hora_inicio, hora_fim, duracao_min, intervalo_min, qtd_turmas, capacidade)
+    VALUES (?, ?, 'manha', ?, ?, 60, 10, 2, 15)`, filial, data, hora, U.horaFim(hora, 60, 10, 2)).lastInsertRowid);
+  const manha = j(matriz, '08:00');
+  const tarde = j(matriz, '15:30');
+  const outraFilial = j(centro, '08:00');
+  const forn = (cnpj) => Number(run("INSERT INTO fornecedores (razao_social, cnpj, representante, telefone, email) VALUES ('F', ?, 'R', '1', 'f@x.com')", cnpj).lastInsertRowid);
+  const comp = usuario('dia@x.com');
+  const dados = { tema: 'T', categoria: require('../src/services/config').categorias()[0], descricao: 'd', objetivo: 'o', conteudo: 'c' };
+  const a1 = ags.criar({ compradorId: comp.id, fornecedorId: forn('06990590000123'), janelaId: manha, dados, turmas: 1 });
+  // mesma filial, mesmo dia, outro horário: bloqueado
+  assert.throws(() => ags.criar({ compradorId: comp.id, fornecedorId: forn('11222333000181'), janelaId: tarde, dados }), /apenas um fornecedor por dia/);
+  assert.equal(agenda.reservavel(agenda.janelaComAgendamento(tarde)), false);
+  assert.equal(agenda.janelasDisponiveisNoDia(data, [matriz]).length, 0);
+  // outra filial no mesmo dia: liberado
+  ags.criar({ compradorId: comp.id, fornecedorId: forn('45997418000153'), janelaId: outraFilial, dados });
+  // calendário mostra a outra janela como indisponível
+  const [ano, mes] = data.split('-').map(Number);
+  const dia = agenda.calendarioMes(ano, mes, { perfil: 'rh', filialIds: [matriz] }).semanas.flat().find((d) => d && d.data === data);
+  assert.deepEqual(dia.janelas.map((x) => x.situacao).sort(), ['agendado', 'dia_ocupado']);
+  // o próprio fornecedor pode mudar de horário no mesmo dia (reagendamento)
+  const { novoId } = ags.reagendar({ agendamentoId: a1, usuario: { ...comp, perfil: 'rh' }, novaJanelaId: tarde });
+  assert.equal(ags.buscar(novoId).qtd_turmas, 1);
+});
+
+test('turmas escolhidas: o agendamento usa só as turmas escolhidas, limitado ao que a janela oferece', () => {
+  const data = U.addDays(U.isoDate(), 31);
+  const jan = Number(run(`INSERT INTO janelas (filial_id, data, turno, hora_inicio, hora_fim, duracao_min, intervalo_min, qtd_turmas, capacidade)
+    VALUES (?, ?, 'tarde', '15:30', '17:40', 60, 10, 2, 15)`, centro, data).lastInsertRowid);
+  const comp = usuario('turmas@x.com');
+  const dados = { tema: 'T', categoria: require('../src/services/config').categorias()[0], descricao: 'd', objetivo: 'o', conteudo: 'c' };
+  const f = Number(run("INSERT INTO fornecedores (razao_social, cnpj, representante, telefone, email) VALUES ('G', '33000167000101', 'R', '1', 'g@x.com')").lastInsertRowid);
+  const id = ags.criar({ compradorId: comp.id, fornecedorId: f, janelaId: jan, dados, turmas: 1 });
+  const ag = ags.buscar(id);
+  assert.equal(ag.qtd_turmas, 1);
+  assert.equal(ag.janela_turmas, 2);
+  assert.equal(ag.hora_fim, '16:30');
+  assert.equal(U.turmasDaJanela(ag).length, 1);
+  assert.equal(JSON.parse(comprovante.versao(id).snapshot).turmas.length, 1);
+  assert.equal(ags.listar({ fornecedorId: f })[0].hora_fim, '16:30');
+  // valor inválido vira o total da janela
+  const jan2 = Number(run(`INSERT INTO janelas (filial_id, data, turno, hora_inicio, hora_fim, duracao_min, intervalo_min, qtd_turmas, capacidade)
+    VALUES (?, ?, 'tarde', '15:30', '17:40', 60, 10, 2, 15)`, centro, U.addDays(data, 1)).lastInsertRowid);
+  assert.equal(ags.buscar(ags.criar({ compradorId: comp.id, fornecedorId: f, janelaId: jan2, dados, turmas: 9 })).qtd_turmas, 2);
+});

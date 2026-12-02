@@ -110,10 +110,26 @@ function criar(p, usuarioId) {
   });
 }
 
-/** Uma janela pode ser reservada se estiver disponível, sem reserva ativa e ainda não tiver começado. */
-function reservavel(j) {
+/**
+ * Regra: em cada filial, apenas um fornecedor por dia. Retorna o agendamento ativo que já ocupa
+ * o dia naquela filial (ignorando, no reagendamento, o próprio agendamento que está sendo movido).
+ */
+function diaOcupado(filialId, data, ignorarAgId = 0) {
+  return get(
+    `SELECT a.id, a.protocolo FROM agendamentos a JOIN janelas j ON j.id = a.janela_id
+      WHERE j.filial_id IS ? AND j.data = ? AND a.status IN ${ATIVOS_SQL} AND a.id <> ? LIMIT 1`,
+    filialId ?? null, data, ignorarAgId || 0,
+  ) || null;
+}
+
+/**
+ * Uma janela pode ser reservada se estiver disponível, sem reserva ativa, ainda não tiver começado
+ * e não houver outro fornecedor agendado no mesmo dia e filial.
+ */
+function reservavel(j, ignorarAgId = 0) {
   if (!j || j.status !== 'disponivel' || j.ag_id) return false;
-  return U.parseDateTime(j.data, j.hora_inicio) > new Date();
+  if (U.parseDateTime(j.data, j.hora_inicio) <= new Date()) return false;
+  return !diaOcupado(j.filial_id, j.data, ignorarAgId);
 }
 
 function situacaoJanela(j) {
@@ -127,7 +143,7 @@ function situacaoJanela(j) {
  * Monta o calendário mensal. Para o comprador, janelas bloqueadas não aparecem e
  * reservas de outros compradores aparecem apenas como "Ocupado".
  */
-function calendarioMes(ano, mes, { perfil, usuarioId, filialIds }) {
+function calendarioMes(ano, mes, { perfil, usuarioId, filialIds, ignorarAgId = 0 }) {
   const primeiro = new Date(ano, mes - 1, 1);
   const ultimo = new Date(ano, mes, 0);
   const inicio = U.isoDate(primeiro);
@@ -143,12 +159,15 @@ function calendarioMes(ano, mes, { perfil, usuarioId, filialIds }) {
       ORDER BY j.data, j.hora_inicio, fl.nome`, inicio, fim,
   );
   const feriados = Object.fromEntries(all('SELECT data, descricao FROM feriados WHERE data BETWEEN ? AND ?', inicio, fim).map((f) => [f.data, f.descricao]));
+  // Dias de cada filial que já têm um fornecedor agendado (1 fornecedor por dia e filial)
+  const ocupados = new Set(janelas.filter((j) => j.ag_id && j.ag_id !== ignorarAgId).map((j) => `${j.filial_id}|${j.data}`));
   const porDia = {};
   for (const j of janelas) {
     j.situacao = situacaoJanela(j);
+    if (j.situacao === 'disponivel' && ocupados.has(`${j.filial_id}|${j.data}`)) j.situacao = 'dia_ocupado';
     j.turmas = U.turmasDaJanela(j);
     if (perfil === 'comprador') {
-      if (j.situacao === 'bloqueado') continue;
+      if (j.situacao === 'bloqueado' || j.situacao === 'dia_ocupado') continue;
       j.propria = j.comprador_id === usuarioId;
       if (j.ag_id && !j.propria) { j.razao_social = null; j.nome_fantasia = null; j.tema = null; j.protocolo = null; }
     }
@@ -184,16 +203,16 @@ function navMes(ano, mes, delta) {
   return { ano: d.getFullYear(), mes: d.getMonth() + 1 };
 }
 
-function janelasDisponiveisNoDia(data, filialIds = null) {
+function janelasDisponiveisNoDia(data, filialIds = null, ignorarAgId = 0) {
   return all(
     `SELECT j.*, a.id AS ag_id, fl.nome AS filial_nome, fl.cidade AS filial_cidade FROM janelas j
        JOIN filiais fl ON fl.id = j.filial_id
        LEFT JOIN agendamentos a ON a.janela_id = j.id AND a.status IN ${ATIVOS_SQL}
       WHERE j.data = ? ${filialIds ? `AND ${sqlIn('j.filial_id', filialIds)}` : ''} ORDER BY j.hora_inicio, fl.nome`, data,
-  ).filter(reservavel).map((j) => ({ ...j, turmas: U.turmasDaJanela(j) }));
+  ).filter((j) => reservavel(j, ignorarAgId)).map((j) => ({ ...j, turmas: U.turmasDaJanela(j) }));
 }
 
 module.exports = {
-  ATIVOS_SQL, janelaComAgendamento, conflitos, normalizarParametros, previa, criar, reservavel, situacaoJanela,
+  ATIVOS_SQL, janelaComAgendamento, conflitos, diaOcupado, normalizarParametros, previa, criar, reservavel, situacaoJanela,
   calendarioMes, janelasDisponiveisNoDia,
 };

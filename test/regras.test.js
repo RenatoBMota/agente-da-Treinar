@@ -40,9 +40,11 @@ function janelaEm(horas) {
   const hora = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   const p = { modo: 'unica', data: U.isoDate(d), turno: 'tarde', hora_inicio: hora, duracao: 30, intervalo: 0, qtd_turmas: 1, capacidade: 15, status: 'disponivel', pular_feriados: true };
   p.hora_fim = U.horaFim(p.hora_inicio, p.duracao, p.intervalo, p.qtd_turmas);
-  // força criação mesmo com sobreposição de testes anteriores
-  return Number(run(`INSERT INTO janelas (filial_id, data, turno, hora_inicio, hora_fim, duracao_min, intervalo_min, qtd_turmas, capacidade) VALUES (1, ?, 'tarde', ?, ?, 30, 0, 1, 15)`,
-    p.data, p.hora_inicio, p.hora_fim).lastInsertRowid);
+  // força criação mesmo com sobreposição de testes anteriores; cada janela numa filial própria,
+  // para que a regra "1 fornecedor por dia e filial" não misture os testes
+  const filial = Number(run('INSERT INTO filiais (nome) VALUES (?)', `Teste ${Math.random()}`).lastInsertRowid);
+  return Number(run(`INSERT INTO janelas (filial_id, data, turno, hora_inicio, hora_fim, duracao_min, intervalo_min, qtd_turmas, capacidade) VALUES (?, ?, 'tarde', ?, ?, 30, 0, 1, 15)`,
+    filial, p.data, p.hora_inicio, p.hora_fim).lastInsertRowid);
 }
 const dados = { tema: 'Tema', categoria: 'Outros', descricao: 'd', objetivo: 'o', conteudo: 'c' };
 
